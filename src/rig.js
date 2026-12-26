@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, Euler, MathUtils } from 'three'
+import { Quaternion, Vector3, Matrix4, Euler, MathUtils } from 'three'
 
 // SMPL body order. X is the model's left, Y is up, Z is forward.
 export const names = [
@@ -70,7 +70,7 @@ function rotation([pitch = 0, yaw = 0, roll = 0] = []) {
 
 // Specify limb directions in world coordinates. A missing lower direction
 // continues the upper segment. Solve back into parent-relative rotations.
-export function pose({ base, torso, head, legs, arms, feet, hands }) {
+export function pose({ base, torso, head, legs, arms, feet, ankleFlex, hands }) {
   const q = names.map(() => new Quaternion())
   const root = (q[0] = rotation(base))
   const chest = torso ? rotation(torso) : root
@@ -88,9 +88,34 @@ export function pose({ base, torso, head, legs, arms, feet, hands }) {
   for (let k = 0; k < 2; k++) {
     const s = k === 0 ? 1 : -1
     const [thigh, shin = thigh] = legs?.[k] ?? [[0, -1, 0]]
-    const hip = point(1 + k, 4 + k, root, thigh)
-    const knee = point(4 + k, 7 + k, hip, shin)
-    q[7 + k].copy(knee).invert().multiply(rotation(feet?.[k]))
+    const upperLeg = new Vector3(...thigh).normalize()
+    const lowerLeg = new Vector3(...shin).normalize()
+    const foot = rotation(feet?.[k])
+    const flex = ankleFlex?.[k]
+    // Orient the hip so the knee bends about its local X axis. A straight
+    // leg has no bend plane, so use the planted toes to resolve its twist.
+    const hinge = new Vector3().crossVectors(upperLeg, lowerLeg)
+    const up = upperLeg.clone().negate()
+    if (hinge.lengthSq() < 1e-10 && flex == null) {
+      hinge.crossVectors(up, new Vector3(0, 0, 1).applyQuaternion(foot))
+    }
+    if (hinge.lengthSq() > 1e-10) {
+      hinge.normalize()
+      const basis = new Matrix4().makeBasis(hinge, up, new Vector3().crossVectors(hinge, up))
+      q[1 + k].setFromRotationMatrix(basis).premultiply(root.clone().invert())
+    } else {
+      point(1 + k, 4 + k, root, thigh)
+    }
+    q[4 + k].setFromAxisAngle(new Vector3(1, 0, 0), upperLeg.angleTo(lowerLeg))
+    // Free feet follow the shin. Planted feet have a world-space target.
+    if (flex != null) q[7 + k].copy(rotation([flex]))
+    else {
+      const knee = root
+        .clone()
+        .multiply(q[1 + k])
+        .multiply(q[4 + k])
+      q[7 + k].copy(knee).invert().multiply(foot)
+    }
     const [upper, lower = upper] = arms?.[k] ?? [[s * 0.12, -1, 0]]
     const shoulder = point(16 + k, 18 + k, chest, upper)
     const elbow = point(18 + k, 20 + k, shoulder, lower)

@@ -77,7 +77,24 @@ export function viewer(container) {
     return { a, b, shaft, joint }
   })
   const ankles = [7, 8].map((j) => ball(j, 0.038, 0.038, 0.038, dark))
-  const feet = [7, 8].map((j) => ball(j, 0.051, 0.047, 0.124))
+  // Local +Z runs from heel to toes. Round the heel, lower the toe box
+  // and flatten the sole to make the direction clear from either side.
+  const footShape = sphere.clone()
+  const vertices = footShape.attributes.position
+  for (let i = 0; i < vertices.count; i++) {
+    const z = vertices.getZ(i)
+    const y = vertices.getY(i)
+    const toe = T.MathUtils.smoothstep(z, -0.55, 0.85)
+    const height = 0.051 - 0.024 * toe
+    vertices.setXYZ(
+      i,
+      vertices.getX(i) * (0.051 + 0.012 * toe),
+      Math.max(-0.079, -0.079 + height * (1 + 1.22 * y)),
+      0.065 + 0.124 * z,
+    )
+  }
+  footShape.computeVertexNormals()
+  const feet = [7, 8].map((j) => part(footShape, j))
   const hands = [20, 21].map((j) => ball(j, 0.091, 0.035, 0.046))
   const markers = names.map((_, joint) => {
     const dot = new T.Mesh(
@@ -158,7 +175,7 @@ export function viewer(container) {
     }
     ankles.forEach((m, i) => place(m, 7 + i))
     hands.forEach((m, i) => place(m, 20 + i, i === 0 ? 0.064 : -0.064))
-    feet.forEach((m, i) => place(m, 7 + i, 0, -0.032, 0.065))
+    feet.forEach((m, i) => place(m, 7 + i))
     const max = Math.max(...energy, 0.000001)
     for (const { mesh, joint, base } of parts) {
       if (heat) mesh.material.color.set(neutral).lerp(new T.Color(hot), Math.sqrt(energy[joint] / max))

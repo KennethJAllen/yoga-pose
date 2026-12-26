@@ -92,3 +92,35 @@ test('local import validates rotations and converts vertical axes', () => {
   data.poses[0].rotations.pop()
   assert.throws(() => imported(data))
 })
+
+test('free feet follow the shins and planted feet keep their heading', () => {
+  function check(name, side, expected, minDot) {
+    const { world } = skeleton(canonical.find((p) => p.name === name).q)
+    const toes = new Vector3(0, 0, 1).applyQuaternion(world[7 + side])
+    assert.ok(toes.dot(new Vector3(...expected)) > minDot, name + ' foot ' + side)
+  }
+  check('Warrior III', 0, [0, -1, 0], 0.99)
+  check('Tree', 0, [0, -1, 0], 0.95)
+  check('Half Moon', 1, [0, 0, 1], 0.99)
+  check('Dancer', 0, [0, 0, -1], 0.8)
+  for (const side of [0, 1]) {
+    for (const name of ['Tabletop', 'Thunderbolt', 'Cobra', 'Locust']) {
+      check(name, side, [0, 0, -1], 0.75)
+    }
+    for (const name of ['Staff', 'Seated Fold', 'Boat']) check(name, side, [0, 1, 0], 0.95)
+    check('Mountain', side, [0, 0, 1], 0.99)
+  }
+  for (const name of ['Warrior II', 'Reverse Warrior', 'Triangle', 'Half Moon']) {
+    check(name, 0, [1, 0, 0], 0.99)
+  }
+})
+
+test('authored knees bend about their hinge and ankle rotations stay below a quarter turn', () => {
+  for (const { name, q } of canonical) {
+    for (const k of [0, 1]) {
+      close(q[4 + k].y, 0)
+      close(q[4 + k].z, 0)
+      assert.ok(Math.abs(q[7 + k].w) > Math.SQRT1_2, name)
+    }
+  }
+})

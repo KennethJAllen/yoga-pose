@@ -38,13 +38,10 @@ const lunge = {
   feet: [[], [52]],
 }
 const staff = { legs: both([0.015, 0, 1]), feet: [[-82], [-82]] }
-const kneel = { legs: both([0.12, -0.29, 0.96], [0, 0, -1]), feet: [[-100], [-100]] }
+const kneel = { legs: both([0.12, -0.29, 0.96], [0, 0, -1]), ankleFlex: [60, 60] }
 const cross = {
   legs: both([0.8, 0.02, 0.6], [-1, -0.01, 0.22]),
-  feet: [
-    [-38, -60],
-    [-38, 60],
-  ],
+  ankleFlex: [50, 50],
 }
 const palms = [
   [0, -90],
@@ -95,14 +92,14 @@ const poses = {
         ],
         [[0, -1, 0]],
       ],
-      feet: [[72, 25], []],
+      ankleFlex: [45],
       arms: prayer,
     },
     'Warrior III': {
       base: [88],
       arms: forward,
       legs: [[[0, 0, -1]], [[0, -1, 0]]],
-      feet: [[-90], []],
+      ankleFlex: [0],
       head: [64],
     },
     'Half Moon': {
@@ -110,10 +107,8 @@ const poses = {
       legs: [[[0, -1, 0]], [[-1, 0, 0]]],
       hands: [[0, 0, 0]],
       arms: [[[0, -1, 0.16]], [[0, 1, 0]]],
-      feet: [
-        [0, 90],
-        [0, -90],
-      ],
+      feet: [[0, 90]],
+      ankleFlex: [null, 0],
       head: [0, -48, -87],
     },
     'Knee Lift': {
@@ -130,7 +125,7 @@ const poses = {
       base: [-37],
       legs: both([0.04, 0.74, 0.67]),
       arms: forward,
-      feet: [[-12], [-12]],
+      ankleFlex: [58, 58],
       head: [-7],
     },
     Dancer: {
@@ -149,7 +144,7 @@ const poses = {
         ],
         [[0, 0.71, 0.7]],
       ],
-      feet: [[90], []],
+      ankleFlex: [48],
       head: [-5],
     },
   },
@@ -169,14 +164,14 @@ const poses = {
       hands: palms,
       head: [148],
     },
-    Tabletop: { base: [77], legs: both([0, -1, 0], [0, 0, -1]), ...support, feet: [[-100], [-100]] },
+    Tabletop: { base: [77], legs: both([0, -1, 0], [0, 0, -1]), ...support, ankleFlex: [60, 60] },
     Plank: { base: [71], legs: both([0, -0.28, -0.96]), ...support, feet: [[75], [75]] },
     Cobra: {
       base: [76],
       torso: [22],
       legs: both([0.08, -0.13, -1]),
       arms: both([0.15, -0.8, -0.58], [0.01, -0.88, 0.42]),
-      feet: [[-100], [-100]],
+      ankleFlex: [60, 60],
       hands: palms,
       head: [-3],
     },
@@ -184,7 +179,7 @@ const poses = {
       base: [66],
       legs: both([0.04, 0.34, -1]),
       arms: both([0.15, -0.14, -1]),
-      feet: [[-90], [-90]],
+      ankleFlex: [56, 56],
       head: [41],
     },
   },
