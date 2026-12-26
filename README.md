@@ -18,7 +18,7 @@ The geodesic distance between two rotations $A$ and $B$ is the angle of
 their relative rotation, measured in radians.
 
 $$
-d_{SO(3)}(A,B) = \arccos\left(\frac{\operatorname{tr}(A^\top B)-1}{2}\right).
+d_{SO(3)}(A,B) = \arccos\left(\frac{\mathrm{tr}(A^\top B)-1}{2}\right).
 $$
 
 The weights $w_j > 0$ control each joint's contribution. Set $w_j = 1$
