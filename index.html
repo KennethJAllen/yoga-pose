@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yoga Pose · The geometry of yoga</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M24 41 Q6 25 24 5 Q42 25 24 41Z" />
+            <path d="M24 41 Q5 40 5 16 Q25 19 24 41Z M24 41 Q43 40 43 16 Q23 19 24 41Z" />
+          </g></svg
+        >Yoga Pose
+      </div>
+      <span class="tagline">The geometry of yoga</span>
+      <div class="nav">
+        <button id="import"><i data-icon="upload"></i> Import MOYO</button>
+        <input id="file" type="file" accept=".json" hidden />
+        <button id="info"><i data-icon="info"></i> Guide</button>
+      </div>
+    </header>
+    <main>
+      <section class="map panel">
+        <div class="row">
+          <h2>Pose space</h2>
+          <button id="dots" aria-pressed="true">Variations <span class="switch"></span></button>
+        </div>
+        <p id="count"></p>
+        <div id="plot">
+          <canvas></canvas>
+          <div id="tooltip" hidden></div>
+        </div>
+        <div id="legend"></div>
+        <div class="mapfoot">
+          <span>Assign selection to</span>
+          <div class="tabs"><button data-slot="0">A</button><button data-slot="1">B</button></div>
+        </div>
+      </section>
+      <section class="stage">
+        <div class="heading">
+          <div class="eyebrow" id="family"></div>
+          <h1 id="title"></h1>
+        </div>
+        <div id="model"></div>
+        <div class="tools">
+          <button aria-label="Zoom in" id="plus"><i data-icon="plus"></i></button>
+          <button aria-label="Zoom out" id="minus"><i data-icon="minus"></i></button>
+          <button aria-label="Reset camera" id="reset"><i data-icon="reset"></i></button>
+        </div>
+        <div class="stagefoot">
+          <span><i data-icon="rotate"></i> Drag to rotate</span>
+          <button id="heat" aria-pressed="false"><i data-icon="heat"></i> Joint heat</button>
+        </div>
+        <div class="player">
+          <div class="row selects">
+            <label
+              ><b>A</b
+              ><select id="a" aria-label="Pose A"></select
+            ></label>
+            <button id="swap" aria-label="Swap poses"><i data-icon="swap"></i></button>
+            <label
+              ><b>B</b
+              ><select id="b" aria-label="Pose B"></select
+            ></label>
+          </div>
+          <div class="timeline">
+            <button id="play" aria-label="Play transition"><i data-icon="play"></i></button>
+            <input type="range" id="time" aria-label="Geodesic position" min="0" max="1000" value="0" />
+            <output for="time" id="progress"></output>
+          </div>
+        </div>
+      </section>
+      <section class="panel compare">
+        <div class="row">
+          <h2>Pose distance</h2>
+          <button id="detail" aria-label="Show per-joint contributions">
+            <i data-icon="expand"></i>
+          </button>
+        </div>
+        <div class="metric"><strong id="distance"></strong> rad</div>
+        <div id="bars"></div>
+        <div id="shares"></div>
+        <div class="row adjust">
+          <h2>Joint weights</h2>
+          <button id="restore"><i data-icon="reset"></i> Reset</button>
+        </div>
+        <div id="weights"></div>
+      </section>
+    </main>
+    <div class="bottom">
+      <span>Classical MDS · 2D projection</span><span>Product of 21 rotation spaces · SO(3)²¹</span>
+    </div>
+    <dialog>
+      <div class="row">
+        <h2></h2>
+        <button id="close" aria-label="Close"><i data-icon="close"></i></button>
+      </div>
+      <article></article>
+    </dialog>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
