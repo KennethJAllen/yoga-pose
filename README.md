@@ -55,7 +55,7 @@ quaternion eigenproblem. Under $\mathcal{P}/SO(3)$:
 
 - **Upward Staff ↔ Downward Dog** collapses from `1.18 m` to `0.05 m` (`132°` rotation).
 - **Handstand ↔ Upward Salute** collapses from `1.29 m` to `0.04 m` (`180°` flip).
-- **Mountain ↔ Locust** collapses from `0.70 m` to `0.10 m` (`93°` tilt).
+- **Mountain ↔ Locust** collapses from `0.69 m` to `0.09 m` (`93°` tilt).
 - Deterministic Ward clustering on the exact pairwise distance matrix
   reorganizes poses from gravity-based groups (*Standing / Seated / Floor*) into
   intrinsic body-shape groups.
