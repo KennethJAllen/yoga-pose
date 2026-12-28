@@ -174,7 +174,7 @@ export function createViewer(
     const { root } = single
     moveFigure(fig, new Vector3(root.x, root.y, root.z - MAT.middle))
     // One fixed scale for the whole flow, so the dancer never appears to grow or shrink.
-    const scale = Math.min(height / 2.45, width / 2.1) * zoom
+    const scale = Math.min(height / 2.45, width / 2.5) * zoom
     const frame = { camera, scale, x: width / 2, y: height / 2 + scale * 0.98 }
     print(frame, fig, TONES.rose)
     mat(frame, fig)

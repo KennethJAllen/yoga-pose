@@ -11,6 +11,9 @@ import type { FlowFrame } from './flows'
  *
  * Metres and degrees: y is up, z runs along the mat, pitch is positive leaning forward.
  */
+/** Toe position along the mat, foot pitch, and how far the toes turn out. */
+export type Foot = readonly [z: number, pitch: number, out?: number]
+
 export interface Key {
   t: number
   /** Labels this moment on the path. */
@@ -19,8 +22,10 @@ export interface Key {
   pelvis: readonly [number, number]
   /** Pitch of the pelvis, chest and head. */
   spine: readonly [number, number, number]
-  /** Left and right foot: [toe position along the mat, foot pitch]. */
-  feet: readonly [readonly [number, number], readonly [number, number]]
+  /** How far the pelvis turns to the left; the chest always faces forward. */
+  turn?: number
+  /** Left and right foot. */
+  feet: readonly [Foot, Foot]
   /** Direction of free arms (0 down, 90 forward, 180 up), or hands planted on the mat. */
   arms: number | 'planted'
   /** Legs held straight, left and right; other knees bend as needed. */
@@ -33,6 +38,7 @@ const UPPER_ARM = 0.305
 const FOREARM = 0.258
 const LEG = (THIGH + SHIN) * 0.9985
 const ARM = (UPPER_ARM + FOREARM) * 0.9985
+const UP = new Vector3(0, 1, 0)
 
 /** Where the hands rest when planted; the right hand mirrors the left. */
 export const HANDS: Vec3Tuple = [0.2, 0.024, 0.3]
@@ -79,15 +85,16 @@ function reachTo(from: Vector3, to: Vector3, a: number, b: number, pole: Vector3
   return [joint.toArray(), rest.toArray()]
 }
 
-/** Ankle position for a foot resting on its toes at `z`, pitched by `pitch`, raised by `lift`. */
-function ankleAt(side: number, z: number, pitch: number, lift: number): Vector3 {
-  const toe = new Vector3(0, -0.06, 0.168).applyAxisAngle(new Vector3(1, 0, 0), MathUtils.degToRad(pitch))
-  return new Vector3(side * 0.1, 0.013 + lift - toe.y, z - toe.z)
+/** Ankle position for a foot resting on its toes at `z`, raised by `lift`. It pitches and turns about the toes. */
+function ankleAt(side: number, [z, pitch, out = 0]: Foot, lift = 0): Vector3 {
+  const toe = new Vector3(0, -0.06, 0.168)
+    .applyAxisAngle(new Vector3(1, 0, 0), MathUtils.degToRad(pitch))
+    .applyAxisAngle(UP, MathUtils.degToRad(side * out))
+  return new Vector3(side * 0.1 - toe.x, 0.013 + lift - toe.y, z - toe.z)
 }
 
-function trunk(spine: readonly number[]) {
-  const [base, torso] = spine
-  const { p } = skeleton(buildPose({ base: [base], torso: [torso] }))
+function trunk([base, torso]: readonly number[], turn: number) {
+  const { p } = skeleton(buildPose({ base: [base, turn], torso: [torso] }))
   return { hips: [p[1], p[2]], shoulders: [p[16], p[17]] }
 }
 
@@ -97,12 +104,11 @@ const hand = (s: number) => new Vector3(s * HANDS[0], HANDS[1], HANDS[2])
 /** Nudge the pelvis so that every planted limb can reach its contact, and straight legs are straight. */
 function settle(
   root: Vector3,
-  spine: readonly number[],
+  { hips, shoulders }: ReturnType<typeof trunk>,
   ankles: readonly Vector3[],
   planted: number,
   straight: readonly number[] = [0, 0],
 ) {
-  const { hips, shoulders } = trunk(spine)
   const pull = (joint: Vector3, target: Vector3, max: number, min = 0) => {
     const gap = target.clone().sub(joint).sub(root)
     const length = gap.length()
@@ -132,6 +138,8 @@ export function choreograph(keys: readonly Key[]): FlowFrame[] {
   const spineAt = [0, 1, 2].map((i) => channel((k) => k.spine[i]))
   const toeAt = [0, 1].map((i) => channel((k) => k.feet[i][0]))
   const footAt = [0, 1].map((i) => channel((k) => k.feet[i][1]))
+  const outAt = [0, 1].map((i) => channel((k) => k.feet[i][2] ?? 0))
+  const turnAt = channel((k) => k.turn ?? 0)
   const straightAt = [0, 1].map((i) => channel((k) => k.straight?.[i] ?? 0))
   const plantedAt = channel((k) => (k.arms === 'planted' ? 1 : 0))
 
@@ -139,8 +147,8 @@ export function choreograph(keys: readonly Key[]): FlowFrame[] {
   const swings = keys.map((k) => {
     if (k.arms !== 'planted') return [k.arms, ARM, 0.03 + 0.05 * Math.cos(MathUtils.degToRad(k.arms))]
     const root = new Vector3(0, k.pelvis[1], k.pelvis[0])
-    const ankles = sides.map((s, i) => ankleAt(s, k.feet[i][0], k.feet[i][1], 0))
-    const d = hand(1).sub(settle(root, k.spine, ankles, 1, k.straight)[0])
+    const ankles = sides.map((s, i) => ankleAt(s, k.feet[i]))
+    const d = hand(1).sub(settle(root, trunk(k.spine, k.turn ?? 0), ankles, 1, k.straight)[0])
     return [MathUtils.radToDeg(Math.atan2(d.z, -d.y)), Math.hypot(d.y, d.z), d.x]
   })
   const swingAt = [0, 1, 2].map((i) => curve(times, swings.map((s) => s[i])))
@@ -152,17 +160,19 @@ export function choreograph(keys: readonly Key[]): FlowFrame[] {
       const z = toeAt[i](t)
       // A stepping foot clears the mat in a low arc.
       const travel = MathUtils.clamp((z - BACK) / (FRONT[0] - BACK), 0, 1)
-      return ankleAt(s, z, footAt[i](t), 0.36 * travel * (1 - travel))
+      return ankleAt(s, [z, footAt[i](t), outAt[i](t)], 0.36 * travel * (1 - travel))
     })
     const root = new Vector3(0, pelvisY(t), pelvisZ(t))
-    const shoulders = settle(root, spine, ankles, planted, straightAt.map((f) => f(t)))
-    const { hips } = trunk(spine)
+    const body = trunk(spine, turnAt(t))
+    const shoulders = settle(root, body, ankles, planted, straightAt.map((f) => f(t)))
 
-    const legs = sides.map((_, i) => {
-      const hip = hips[i].clone().add(root)
-      // The knee bends square to the leg: forward when standing, toward the mat in plank.
+    const legs = sides.map((s, i) => {
+      const hip = body.hips[i].clone().add(root)
+      // The knee bends square to the leg, forward when standing and toward the mat in plank,
+      // and follows the toes as they turn out.
       const { y, z } = ankles[i].clone().sub(hip).normalize()
-      return reachTo(hip, ankles[i], THIGH, SHIN, new Vector3(0, z, -y))
+      const pole = new Vector3(0, z, -y).applyAxisAngle(UP, MathUtils.degToRad(s * outAt[i](t)))
+      return reachTo(hip, ankles[i], THIGH, SHIN, pole)
     })
     const [angle, length, out] = swingAt.map((f) => f(t))
     const rad = MathUtils.degToRad(angle)
@@ -178,12 +188,15 @@ export function choreograph(keys: readonly Key[]): FlowFrame[] {
     })
 
     const q = buildPose({
-      base: [spine[0]],
+      base: [spine[0], turnAt(t)],
       torso: [spine[1]],
       head: [spine[2]],
       legs: [legs[0], legs[1]],
       arms: [arms[0], arms[1]],
-      feet: [[footAt[0](t)], [footAt[1](t)]],
+      feet: [
+        [footAt[0](t), outAt[0](t)],
+        [footAt[1](t), -outAt[1](t)],
+      ],
       hands: [[0, -90], [0, 90]],
     })
     // Hands follow the forearm in the air and lie flat when planted.

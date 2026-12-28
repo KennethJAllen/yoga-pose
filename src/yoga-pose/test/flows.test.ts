@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import { distance2, type FlowMetric } from '../geometry'
 import { HANDS } from '../choreography'
-import { flows, pathLength } from '../flows'
+import { poseByName } from '../data'
+import { flows, pathLength, type FlowFrame as Frame } from '../flows'
 import { skeleton } from '../rig'
 
 it('names every flow uniquely, with a caption for each geometry and a cover on its path', () => {
@@ -13,7 +14,7 @@ it('names every flow uniquely, with a caption for each geometry and a cover on i
   }
 })
 
-const place = ({ q, root }: (typeof flows)[number]['frames'][number]) => {
+const place = ({ q, root }: Frame) => {
   const { p, world } = skeleton(q)
   return { world, p: p.map((v) => v.clone().add(root)) }
 }
@@ -38,12 +39,16 @@ describe.each(flows)('$name', ({ frames }) => {
   })
 })
 
-describe('Sun Salutation A', () => {
-  const { frames } = flows[0]
+const between = (a: Frame, b: Frame, metric: FlowMetric) => Math.sqrt(distance2(a.q, b.q, metric))
 
-  it('keeps planted hands still', () => {
-    for (const frame of frames) {
-      if (frame.time < 5 || frame.time > 18) continue
+describe('planted hands', () => {
+  // From the first lunge to the last pose on the hands, leaving out each Warrior between.
+  it.each([
+    ['Sun Salutation A', [[5, 18]]],
+    ['Sun Salutation B', [[9.2, 18.7], [24.1, 33.6], [39, 48.5]]],
+  ])('stay still in %s', (name, spans) => {
+    for (const frame of flows.find((f) => f.name === name)!.frames) {
+      if (!spans.some(([start, end]) => frame.time >= start && frame.time <= end)) continue
       const { p } = place(frame)
       for (const [j, side] of [[20, 1], [21, -1]]) {
         const hand = new Vector3(side * HANDS[0], HANDS[1], HANDS[2])
@@ -51,6 +56,10 @@ describe('Sun Salutation A', () => {
       }
     }
   })
+})
+
+describe('Sun Salutation A', () => {
+  const { frames } = flows[0]
 
   it('returns to the same Fold and Reach it passed on the way down', () => {
     for (const name of ['Fold', 'Reach']) {
@@ -66,5 +75,32 @@ describe('Sun Salutation A', () => {
     expect(gap('shape')).toBeCloseTo(0.17, 2)
     expect(pathLength(frames, 'position')).toBeCloseTo(7.31, 1)
     expect(pathLength(frames, 'shape')).toBeCloseTo(4.65, 1)
+  })
+})
+
+describe('Sun Salutation B', () => {
+  const { frames } = flows[1]
+  const at = (name: string) => frames.find((f) => f.landmark === name)!
+  const [right, left] = [at('Warrior I, right'), at('Warrior I, left')]
+
+  it('passes through the Chair and Warrior I of the pose map', () => {
+    expect(Math.sqrt(distance2(at('Chair').q, poseByName('Chair').q, 'position'))).toBeLessThan(0.05)
+    expect(Math.sqrt(distance2(left.q, poseByName('Warrior I').q, 'position'))).toBeLessThan(0.08)
+  })
+
+  it('stands in Warrior I with the front knee over the ankle and the back leg straight', () => {
+    for (const [frame, front, rear] of [[left, 0, 1], [right, 1, 0]] as const) {
+      const { p } = place(frame)
+      expect(Math.abs(p[4 + front].z - p[7 + front].z)).toBeLessThan(0.05)
+      const [thigh, shin] = [p[4 + rear].clone().sub(p[1 + rear]), p[7 + rear].clone().sub(p[4 + rear])]
+      expect(thigh.angleTo(shin)).toBeLessThan(0.15)
+    }
+  })
+
+  it('brings Chair to Down dog modulo SO(3), but keeps the mirrored Warriors apart', () => {
+    expect(between(at('Chair'), at('Down dog'), 'position')).toBeCloseTo(0.91, 2)
+    expect(between(at('Chair'), at('Down dog'), 'shape')).toBeCloseTo(0.15, 2)
+    expect(between(right, left, 'position')).toBeCloseTo(0.53, 2)
+    expect(between(right, left, 'shape')).toBeCloseTo(0.24, 2)
   })
 })
