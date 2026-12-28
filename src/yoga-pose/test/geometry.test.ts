@@ -6,14 +6,12 @@ import {
   align,
   bodyLength,
   contributions,
-  distance2,
   lengths,
   positionDistance2,
   quotientDistance2,
 } from '../geometry'
 import { embedDistances } from '../mds'
 import { clusterDistances } from '../cluster'
-import { recordings, journey } from '../recordings'
 
 describe('yoga-pose catalog & rig', () => {
   it('defines 26 named poses with unit quaternions and consistent knee hinges', () => {
@@ -60,6 +58,7 @@ describe('metric-tree distances & Procrustes mod SO(3)', () => {
     expect(ab.distance2).toBeCloseTo(ba.distance2, 10)
     expect(ab.distance2).toBeCloseTo(quotientDistance2(a, b), 10)
     expect(ab.contributions.reduce((s, x) => s + x, 0)).toBeCloseTo(ab.distance2, 10)
+    expect(contributions(a, b, 'shape').reduce((s, x) => s + x, 0)).toBeCloseTo(ab.distance2, 10)
     expect(ab.distance2).toBeLessThanOrEqual(positionDistance2(a, b) + 1e-10)
   })
 
@@ -89,31 +88,5 @@ describe('metric-tree distances & Procrustes mod SO(3)', () => {
     // Landmark projection recovers anchors up to sign/orthogonal transform.
     const proj0 = project(d2[0])
     expect(Number.isFinite(proj0[0]) && Number.isFinite(proj0[1])).toBe(true)
-  })
-})
-
-describe('recorded Sun Salutation flows', () => {
-  it('folds Low plank back near Start under shape (mod SO(3)) and preserves speed invariance', () => {
-    expect(recordings).toHaveLength(6)
-    const { frames } = recordings[0]
-    const start = frames[0]
-    const plank = frames.find((f) => f.landmark === 'Low plank')!
-    expect(plank).toBeDefined()
-
-    const worldDist = Math.sqrt(distance2(start.q, plank.q, 'position'))
-    const shapeDist = Math.sqrt(distance2(start.q, plank.q, 'shape'))
-    expect(worldDist).toBeGreaterThan(0.55)
-    expect(shapeDist).toBeLessThan(0.2)
-
-    const worldTrip = journey(frames, 'position')
-    const shapeTrip = journey(frames, 'shape')
-    expect(shapeTrip.length).toBeGreaterThan(0)
-    expect(shapeTrip.length).toBeLessThan(worldTrip.length)
-
-    const faster = frames.map((f) => ({ ...f, time: f.time / 2 }))
-    expect(journey(faster, 'shape')).toEqual(shapeTrip)
-
-    const contrib = contributions(start.q, plank.q, 'shape')
-    expect(contrib.reduce((s, x) => s + x, 0)).toBeCloseTo(shapeDist * shapeDist, 8)
   })
 })

@@ -38,11 +38,6 @@ a {
   transition: color 0.2s ease;
 }
 
-/* Inline maths at the size of the surrounding text. */
-span[data-tex] .katex {
-  font-size: 1.04em;
-}
-
 a:hover {
   color: #e27689;
 }
@@ -76,34 +71,7 @@ h2 {
   padding: 0 1.5rem;
 }
 
-.yp-wide {
-  max-width: 960px;
-}
-
-.yp-intro {
-  color: var(--fg-soft);
-  max-width: 68ch;
-  margin: 0 0 1.5rem;
-}
-
-.yp-prose {
-  max-width: 68ch;
-}
-
-.yp-prose p {
+.prose p {
   margin: 0 0 1rem;
   color: var(--fg-soft);
-}
-
-.cs-math-block {
-  overflow-x: auto;
-  overflow-y: hidden;
-  margin: 1rem 0 1.25rem;
-  color: var(--fg);
-}
-
-.yp-foot {
-  margin-top: 2rem;
-  font-size: 0.85rem;
-  color: var(--muted);
 }

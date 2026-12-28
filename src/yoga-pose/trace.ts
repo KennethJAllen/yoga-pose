@@ -1,7 +1,7 @@
 import { embedDistances, type Point2D } from './mds'
 import { contributions, distance2, region, type FlowMetric } from './geometry'
 import { regions } from './rig'
-import type { FlowFrame } from './recordings'
+import type { FlowFrame } from './flows'
 
 function projectFlow(frames: readonly FlowFrame[], metric: FlowMetric): Point2D[] {
   const count = Math.min(metric === 'shape' ? 32 : 40, frames.length)
@@ -66,7 +66,7 @@ function labelPath(
     const [x, y] = points[i]
     const label = addEl(svg, 'text', { 'data-index': i }, text) as SVGTextElement
     const half = label.getComputedTextLength() / 2 + 4
-    for (const [dx, dy] of [
+    const spots = [
       [0, -18],
       [0, 18],
       [half + 7, 0],
@@ -75,12 +75,23 @@ function labelPath(
       [-half, -16],
       [half, 16],
       [-half, 16],
-    ]) {
-      const cx = x + dx
-      const cy = y + dy
-      if (cx < half || cx > w - half || cy < 10 || cy > h - 10) continue
-      if (boxes.some(([a, b, r]) => Math.abs(a - cx) < r + half && Math.abs(b - cy) < 21)) continue
-      if (points.some(([a, b]) => Math.abs(a - cx) < half && Math.abs(b - cy) < 11)) continue
+    ]
+      .map(([dx, dy]) => [x + dx, y + dy] as const)
+      .filter(
+        ([cx, cy]) =>
+          cx >= half &&
+          cx <= w - half &&
+          cy >= 10 &&
+          cy <= h - 10 &&
+          !boxes.some(([a, b, r]) => Math.abs(a - cx) < r + half && Math.abs(b - cy) < 21),
+      )
+    // Prefer a spot clear of the path; on a crowded plot, a label may sit on top of it.
+    const spot =
+      spots.find(([cx, cy]) =>
+        points.every(([a, b]) => Math.abs(a - cx) >= half || Math.abs(b - cy) >= 11),
+      ) ?? spots[0]
+    if (spot) {
+      const [cx, cy] = spot
       boxes.push([cx, cy, half])
       label.setAttribute('x', String(cx))
       label.setAttribute('y', String(cy))
@@ -216,7 +227,6 @@ function drawHeat(svg: SVGSVGElement, rows: readonly (readonly number[])[], time
 export interface FlowTrace {
   load: (samples: readonly FlowFrame[], metric: FlowMetric) => void
   update: (index: number) => void
-  intensity: (index: number) => number[]
   dispose: () => void
 }
 
@@ -303,7 +313,7 @@ export function createTrace(
   const heat = chart(
     heatContainer,
     'yp-trace-heat',
-    'Explore movement over time',
+    'Moment in the flow',
     (svg) => drawHeat(svg, rows, times),
     onPreview,
   )
@@ -323,12 +333,6 @@ export function createTrace(
       current = index
       path.update(index)
       heat.update(index)
-    },
-    intensity(index) {
-      const count = rows[0].length
-      // Blend between bin centres so the highlight never flickers.
-      const at = (between(times, index) / times[times.length - 1]) * count - 0.5
-      return rows.map((row) => between(row, Math.max(0, Math.min(count - 1, at))))
     },
     dispose() {
       observers.forEach((ro) => ro.disconnect())

@@ -28,6 +28,9 @@ and uses the exact same dependencies (`three`, `@types/three`, `katex`,
 1. Copy `src/yoga-pose/` to `src/yoga-pose/` in the Astro site.
 2. Copy [astro/index.astro](astro/index.astro) to `src/pages/yoga-pose/index.astro`.
 
+The article around the app lives once, in [article.html](src/yoga-pose/article.html).
+Both the local page and the Astro page typeset its math at build time.
+
 No extra packages or configuration changes are needed.
 
 ## Mathematical overview
@@ -74,22 +77,33 @@ plain ellipses, so the silhouette is clean from every angle. Limbs are painted b
 front with a thin cut-out where they overlap, and limbs on the far side of the body are
 lighter. [viewer.ts](src/yoga-pose/viewer.ts) handles rotation, comparison and transitions.
 
-## The idealized flow
+## Flows
 
-The default Sun Salutation in [ideal.ts](src/yoga-pose/ideal.ts) is choreographed, not
-recorded. Its key poses set the pelvis, spine and contacts; monotone cubic curves join
+The flows are defined in [flows.ts](src/yoga-pose/flows.ts). All but one are choreographed,
+not recorded. Key poses set the pelvis, spine and contacts; monotone cubic curves join
 them, and two-bone inverse kinematics solves the arms and legs, so planted hands and feet
-stay fixed on the mat. To adjust the sequence or its timing, edit `KEYS`. In this flow Low
-plank moves from `0.65 m` to `0.17 m` from Start modulo $SO(3)$ (`86°` pitch). The
-recordings remain in the Sequence menu.
+stay fixed on the mat ([choreography.ts](src/yoga-pose/choreography.ts)).
 
-## Recordings and attribution
+| Flow | Length with gravity | Length modulo $SO(3)$ |
+| --- | --- | --- |
+| Sun Salutation | `7.31 m` | `4.65 m` |
+| Half Salutation | `4.86 m` | `2.96 m` |
+| Vinyasa | `1.40 m` | `0.86 m` |
+| Sun Salutation, recorded | `10.26 m` | `7.88 m` |
 
-Six Sun Salutation excerpts from one performer are bundled in
-[src/yoga-pose/](src/yoga-pose/) (`cmu-30.json`, `cmu-31.json`, `cmu-32.json`).
+In the choreographed Sun Salutation, Low plank moves from `0.65 m` to `0.17 m` from Start
+modulo $SO(3)$ (`86°` pitch).
+
+To add a flow, list its key poses in `flows.ts` and add an entry to `flows`; the picker,
+path, timeline and tests pick it up. The solver only bends the body forward and back, so
+flows that turn the hips or feet out, such as the Warriors, need it extended first.
+
+## Recording and attribution
+
+The recorded Sun Salutation is bundled as [cmu-30.json](src/yoga-pose/cmu-30.json).
 Motion capture data comes from the
-[CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/) (Subject
-144, takes 30–32, NSF EIA-0196217), with
+[CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/) (Subject 144,
+take 30, NSF EIA-0196217), with
 [BVH conversion by Bruce Hahne](https://github.com/una-dinosauria/cmu-mocap).
 
 The earlier exploratory case study and loop homology notes remain in
