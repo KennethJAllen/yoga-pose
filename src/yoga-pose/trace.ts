@@ -91,6 +91,13 @@ function labelPath(
   })
 }
 
+/** Read a series at a fractional index. */
+function between(values: readonly number[], i: number): number {
+  const k = Math.min(Math.floor(i), values.length - 1)
+  const next = values[Math.min(k + 1, values.length - 1)]
+  return values[k] + (next - values[k]) * (i - k)
+}
+
 interface ChartPlot {
   hit: (e: PointerEvent) => number
   update: (i: number) => void
@@ -106,7 +113,7 @@ function drawPath(svg: SVGSVGElement, coords: readonly Point2D[], frames: readon
     return { center: (max + min) / 2, span: Math.max(max - min, 0.0001) }
   })
   const [a, b] = bounds
-  const scale = Math.min((w - 52) / a.span, (h - 56) / b.span)
+  const scale = Math.min((w - 104) / a.span, (h - 72) / b.span)
   const points: Point2D[] = coords.map(([x, y]) => [
     w / 2 + (x - a.center) * scale,
     h / 2 - (y - b.center) * scale,
@@ -145,8 +152,9 @@ function drawPath(svg: SVGSVGElement, coords: readonly Point2D[], frames: readon
       return best
     },
     update(i) {
-      trail.setAttribute('stroke-dasharray', `${cumLen[i]} ${cumLen[cumLen.length - 1] + 1}`)
-      cursor.setAttribute('transform', `translate(${points[i]})`)
+      trail.setAttribute('stroke-dasharray', `${between(cumLen, i)} ${cumLen[cumLen.length - 1] + 1}`)
+      const at = [0, 1].map((k) => between(points.map((p) => p[k]), i))
+      cursor.setAttribute('transform', `translate(${at})`)
     },
   }
 }
@@ -200,7 +208,7 @@ function drawHeat(svg: SVGSVGElement, rows: readonly (readonly number[])[], time
       )
     },
     update(i) {
-      cursor.setAttribute('transform', `translate(${x(times[i])},0)`)
+      cursor.setAttribute('transform', `translate(${x(between(times, i))},0)`)
     },
   }
 }
@@ -243,8 +251,8 @@ export function createTrace(
     const update = (i: number) => {
       if (!plot) return
       plot.update(i)
-      svg.setAttribute('aria-valuenow', String(i))
-      svg.setAttribute('aria-valuetext', `${times[i].toFixed(1)} seconds`)
+      svg.setAttribute('aria-valuenow', String(Math.round(i)))
+      svg.setAttribute('aria-valuetext', `${between(times, i).toFixed(1)} seconds`)
     }
     const render = () => {
       if (!frames.length || !svg.clientWidth || !svg.clientHeight) {
@@ -275,10 +283,10 @@ export function createTrace(
       if (!plot) return
       const max = times.length - 1
       const map: Record<string, number> = {
-        ArrowLeft: current - 1,
-        ArrowDown: current - 1,
-        ArrowRight: current + 1,
-        ArrowUp: current + 1,
+        ArrowLeft: Math.round(current) - 1,
+        ArrowDown: Math.round(current) - 1,
+        ArrowRight: Math.round(current) + 1,
+        ArrowUp: Math.round(current) + 1,
         Home: 0,
         End: max,
       }
@@ -318,8 +326,9 @@ export function createTrace(
     },
     intensity(index) {
       const count = rows[0].length
-      const bin = Math.min(count - 1, Math.floor((times[index] / times[times.length - 1]) * count))
-      return rows.map((row) => row[bin])
+      // Blend between bin centres so the highlight never flickers.
+      const at = (between(times, index) / times[times.length - 1]) * count - 0.5
+      return rows.map((row) => between(row, Math.max(0, Math.min(count - 1, at))))
     },
     dispose() {
       observers.forEach((ro) => ro.disconnect())

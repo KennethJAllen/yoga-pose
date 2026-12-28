@@ -1,4 +1,4 @@
-import { Quaternion } from 'three'
+import { Quaternion, type Vector3 } from 'three'
 import { parents, type PoseRotations } from './rig'
 import { distance2, type FlowMetric } from './geometry'
 import take30 from './cmu-30.json'
@@ -17,6 +17,8 @@ export interface FlowFrame {
   time: number
   name: string
   landmark?: string
+  /** Pelvis position on the mat, where known; the recordings store rotations only. */
+  root?: Vector3
 }
 
 export interface Recording {

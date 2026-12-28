@@ -9,10 +9,10 @@ export interface NamedPose {
 }
 
 export const familyColors: Record<PoseFamily, string> = {
-  Standing: '#e0417f',
-  Balance: '#1f7a8c',
-  Seated: '#6c5ce7',
-  Floor: '#d97706',
+  Standing: '#7467cf',
+  Balance: '#c47f22',
+  Seated: '#4b9a70',
+  Floor: '#5482b8',
 }
 
 const both = (...vectors: Vec3Tuple[]): [Vec3Tuple[], Vec3Tuple[]] => [

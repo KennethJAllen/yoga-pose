@@ -38,6 +38,11 @@ a {
   transition: color 0.2s ease;
 }
 
+/* Inline maths at the size of the surrounding text. */
+span[data-tex] .katex {
+  font-size: 1.04em;
+}
+
 a:hover {
   color: #e27689;
 }

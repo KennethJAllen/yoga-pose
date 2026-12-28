@@ -5,7 +5,7 @@ import 'katex/dist/katex.min.css';
 ---
 <Base
   title="The Geometry of Yoga — Kenneth Allen"
-  description="What makes two yoga poses similar, and what shape is a Sun Salutation? Explore pose space with and without gravity (modulo SO(3)) and watch a recorded flow fold into a figure-eight."
+  description="What makes two yoga poses similar, and what shape is a Sun Salutation? Explore pose space with and without gravity (modulo SO(3)) and follow a Sun Salutation as a curve through it."
 >
   <section class="page-section">
     <div class="container detail-container yp-wide">
@@ -17,10 +17,10 @@ import 'katex/dist/katex.min.css';
         <p class="yp-intro">
           <strong>Upward Staff</strong> is a seated pose; <strong>Downward Dog</strong> is inverted
           on hands and feet. On the mat they feel worlds apart, yet they are nearly the same body
-          shape rotated by <Math expr={String.raw`132^\circ`} />. Toggle
-          <strong>Ignore whole-body rotation</strong> below to watch the figures align and the
-          entire pose map reorganize—then switch to <strong>Sun Salutation Flow</strong> to follow a
-          recorded sequence as a curve through the same space.
+          shape rotated by <Math expr={String.raw`132^\circ`} />. Toggle <strong>Ignore whole-body
+          rotation</strong> below to watch the figures align and the entire pose map reorganize—then
+          switch to <strong>Sun Salutation Flow</strong> to follow a whole sequence as a curve
+          through the same space.
         </p>
 
         <div id="yp-app"></div>
@@ -100,9 +100,10 @@ import 'katex/dist/katex.min.css';
           <h2>A flow as a curve</h2>
           <p>
             Once a pose is a point, a moving body traces a curve
-            <Math expr={String.raw`\gamma : [0, \tau] \to \mathcal{P}`} /> through pose space. A
-            recorded Sun Salutation starts and finishes near Mountain Pose, drawing a loop whose
-            total arc length
+            <Math expr={String.raw`\gamma : [0, \tau] \to \mathcal{P}`} /> through pose space. A Sun
+            Salutation starts and finishes in Mountain Pose, drawing a closed loop. (The default
+            here is an idealized sequence, choreographed from key poses; the menu also has six
+            motion-capture recordings.) Its total arc length
           </p>
           <Math
             block
@@ -115,15 +116,15 @@ import 'katex/dist/katex.min.css';
           </p>
           <p>
             The nicest surprise happens when you switch the <strong>Sun Salutation Flow</strong> map
-            to <strong>Ignore whole-body rotation</strong>. With gravity included, the flow reads as
-            one wide loop—<strong>Low plank</strong> sits near the far edge,
-            <Math expr={String.raw`0.63\text{ m}`} /> away from Mountain. Quotient out whole-body
-            rotation and <strong>Low plank</strong> pulls straight back to within
-            <Math expr={String.raw`0.15\text{ m}`} /> of Start (an
-            <Math expr={String.raw`84^\circ`} /> pitch), folding the single loop into a
-            <strong>figure-eight</strong>. Halfway through a Sun Salutation, your body quietly
-            revisits Mountain Pose—just lying sideways in gravity—separating the descent to plank
-            from the return through backbend and Downward Dog.
+            to <strong>Ignore whole-body rotation</strong>. With gravity included, <strong>Low
+            plank</strong> sits near the far edge, <Math expr={String.raw`0.65\text{ m}`} /> away
+            from Mountain. Quotient out whole-body rotation and <strong>Low plank</strong> pulls
+            straight back to within <Math expr={String.raw`0.17\text{ m}`} /> of Start (an
+            <Math expr={String.raw`86^\circ`} /> pitch), so the path doubles back on itself; the
+            recorded takes trace a rough <strong>figure-eight</strong>. Halfway through a Sun
+            Salutation, your body quietly revisits Mountain Pose—just lying sideways in
+            gravity—separating the descent to plank from the return through backbend and Downward
+            Dog.
           </p>
 
           <p class="yp-foot">

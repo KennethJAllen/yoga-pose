@@ -4,11 +4,13 @@ import { align, distance2, quotientDistance2, region, type FlowMetric } from './
 import { embedDistances } from './mds'
 import { clusterDistances } from './cluster'
 import { recordings, journey } from './recordings'
+import { idealFlow } from './ideal'
 import { createViewer } from './viewer'
+import { TONES, thumbnail, type Tones } from './figure'
 import { createAtlas } from './atlas'
 import { createTrace } from './trace'
 
-const CLUSTER_COLORS = ['#e0417f', '#1f7a8c', '#6c5ce7', '#d97706'] as const
+const CLUSTER_COLORS = Object.values(familyColors)
 
 const PRESETS: readonly [string, string][] = [
   ['Upward Staff', 'Downward Dog'],
@@ -34,51 +36,58 @@ const TEMPLATE = `
 
   <div class="yp-duet">
     <div class="yp-card">
+      <div class="yp-pair-bar">
+        <button type="button" class="yp-slot yp-slot-a" aria-pressed="false"><b>A</b><span></span></button>
+        <button type="button" class="yp-slot yp-slot-b" aria-pressed="true"><b>B</b><span></span></button>
+      </div>
+      <div class="yp-viewer"></div>
+      <div class="yp-card-foot">
+        <span>Drag to rotate</span>
+        <button type="button" class="yp-link-btn yp-pose-reset">Reset view</button>
+      </div>
+    </div>
+
+    <div class="yp-card">
       <div class="yp-card-head">
-        <span class="yp-label">Pose Space · 2D map</span>
+        <span class="yp-label">Map of poses</span>
         <label class="yp-check"><input type="checkbox" class="yp-cluster-toggle" checked /> Cluster by similarity</label>
       </div>
       <div class="yp-map">
         <canvas></canvas>
         <div class="yp-tooltip" hidden></div>
       </div>
-      <div class="yp-legend"></div>
-      <p class="yp-subnote">Click any pose on the map to assign the highlighted slot.</p>
-    </div>
-
-    <div class="yp-card">
-      <div class="yp-pair-bar">
-        <button type="button" class="yp-slot yp-slot-a" aria-pressed="false"><b>A</b><span></span></button>
-        <span class="yp-vs">vs</span>
-        <button type="button" class="yp-slot yp-slot-b" aria-pressed="true"><b>B</b><span></span></button>
+      <div class="yp-card-foot">
+        <span class="yp-map-hint"></span>
+        <div class="yp-legend"></div>
       </div>
-      <div class="yp-viewer"></div>
-      <div class="yp-viewer-foot">
-        <span>Drag to rotate · Arrow keys &amp; +/−</span>
-        <button type="button" class="yp-link-btn yp-pose-reset">Reset view</button>
-      </div>
-      <div class="yp-readout">
-        <div class="yp-stat" data-stat="world">
-          <span>With gravity</span>
-          <strong class="yp-val-world"></strong>
-        </div>
-        <div class="yp-stat" data-stat="quotient">
-          <span>Body shape only</span>
-          <strong class="yp-val-quot"></strong>
-        </div>
-        <div class="yp-stat">
-          <span>Best 3D rotation</span>
-          <strong class="yp-val-angle"></strong>
-        </div>
-      </div>
-      <p class="yp-pair-note"></p>
-      <div class="yp-nearest"></div>
     </div>
   </div>
 
-  <div class="yp-presets-row">
-    <span class="yp-label">Try a rotated pair</span>
-    <div class="yp-presets"></div>
+  <div class="yp-readout">
+    <div class="yp-stat" data-stat="world">
+      <span>With gravity</span>
+      <strong class="yp-val-world"></strong>
+    </div>
+    <div class="yp-stat" data-stat="quotient">
+      <span>Body shape only</span>
+      <strong class="yp-val-quot"></strong>
+    </div>
+    <div class="yp-stat">
+      <span>Best 3D rotation</span>
+      <strong class="yp-val-angle"></strong>
+    </div>
+    <p class="yp-pair-note"></p>
+  </div>
+
+  <div class="yp-shelves">
+    <div>
+      <span class="yp-label yp-nearest-lead"></span>
+      <div class="yp-nearest"></div>
+    </div>
+    <div>
+      <span class="yp-label">Rotated pairs to try</span>
+      <div class="yp-presets"></div>
+    </div>
   </div>
 </div>
 
@@ -89,8 +98,8 @@ const TEMPLATE = `
       <button type="button" data-flow-geom="shape" aria-pressed="false">Ignore whole-body rotation</button>
     </div>
     <label class="yp-select-wrap">
-      Recording
-      <select class="yp-take" aria-label="Sun Salutation recording"></select>
+      Sequence
+      <select class="yp-take" aria-label="Sun Salutation sequence"></select>
     </label>
   </div>
   <p class="yp-flow-desc"></p>
@@ -102,7 +111,7 @@ const TEMPLATE = `
         <label class="yp-check"><input type="checkbox" class="yp-heat-toggle" /> Highlight movement</label>
       </div>
       <div class="yp-dancer"></div>
-      <div class="yp-viewer-foot">
+      <div class="yp-card-foot">
         <span>Drag to rotate</span>
         <button type="button" class="yp-link-btn yp-flow-reset">Reset view</button>
       </div>
@@ -110,11 +119,11 @@ const TEMPLATE = `
 
     <div class="yp-card">
       <div class="yp-card-head">
-        <span class="yp-label">Trajectory in pose space</span>
+        <span class="yp-label">Path through pose space</span>
         <span class="yp-flow-metrics"></span>
       </div>
       <div class="yp-path"></div>
-      <p class="yp-subnote">Drag along the curve or click a landmark to scrub.</p>
+      <div class="yp-card-foot"><span>Drag along the curve or click a landmark to scrub</span></div>
     </div>
   </div>
 
@@ -167,6 +176,17 @@ export function mount(root: HTMLElement): () => void {
   const worldClusters = clusterDistances(worldD, 4)
   const quotClusters = clusterDistances(quotD, 4)
 
+  const caption = (text: string, tag: 'span' | 'small' = 'span') => {
+    const el = document.createElement(tag)
+    el.textContent = text
+    return el
+  }
+  const still = (...figures: [NamedPose, Tones][]) => {
+    const el = document.createElement('i')
+    el.append(...figures.map(([pose, tones]) => thumbnail(pose.q, tones, 60, 72)))
+    return el
+  }
+
   // ---------- Pose Space ----------
   const poseViewer = createViewer(q<HTMLElement>('.yp-viewer'), { compare: true })
   let quotient = false
@@ -176,7 +196,7 @@ export function mount(root: HTMLElement): () => void {
 
   const poseMap = createAtlas(q<HTMLElement>('.yp-map'), (pose) => {
     pair[activeSlot] = pose
-    renderComparison(false)
+    renderComparison()
   })
 
   function renderMap(animate = true) {
@@ -201,8 +221,8 @@ export function mount(root: HTMLElement): () => void {
       const span = document.createElement('span')
       const dot = document.createElement('em')
       dot.style.background = palette[key]
-      const label = useClusters ? `Group ${Number(key) + 1} (${count})` : `${key} (${count})`
-      span.append(dot, label)
+      span.title = `${count} poses`
+      span.append(dot, useClusters ? `Group ${Number(key) + 1}` : String(key))
       legend.append(span)
     }
 
@@ -224,6 +244,7 @@ export function mount(root: HTMLElement): () => void {
     q('.yp-slot-b span').textContent = b.name
     q('.yp-slot-a').setAttribute('aria-pressed', String(activeSlot === 0))
     q('.yp-slot-b').setAttribute('aria-pressed', String(activeSlot === 1))
+    q('.yp-map-hint').textContent = `Click a pose to set ${'AB'[activeSlot]}`
 
     q('.yp-val-world').textContent = `${dWorld.toFixed(2)} m`
     q('.yp-val-quot').textContent = `${dQuot.toFixed(2)} m`
@@ -245,20 +266,17 @@ export function mount(root: HTMLElement): () => void {
 
     const strip = q<HTMLElement>('.yp-nearest')
     strip.replaceChildren()
-    const lead = document.createElement('span')
-    lead.className = 'yp-nearest-lead'
-    lead.textContent = `Closest to ${a.name}:`
-    strip.append(lead)
+    q('.yp-nearest-lead').textContent = `Closest to ${a.name}`
     for (const item of nearest) {
       const btn = document.createElement('button')
       btn.type = 'button'
-      btn.className = 'yp-chip'
+      btn.className = 'yp-tile'
       btn.setAttribute('aria-pressed', String(item.pose === b))
-      btn.textContent = `${item.pose.name} · ${item.d.toFixed(2)} m`
+      btn.append(still([item.pose, TONES.teal]), caption(item.pose.name), caption(`${item.d.toFixed(2)} m`, 'small'))
       btn.onclick = () => {
         pair[1] = item.pose
         activeSlot = 1
-        renderComparison(false)
+        renderComparison()
       }
       strip.append(btn)
     }
@@ -307,21 +325,24 @@ export function mount(root: HTMLElement): () => void {
   for (const [nameA, nameB] of PRESETS) {
     const btn = document.createElement('button')
     btn.type = 'button'
-    btn.className = 'yp-preset'
+    btn.className = 'yp-tile'
     btn.dataset.a = nameA
     btn.dataset.b = nameB
-    btn.textContent = `${nameA} ↔ ${nameB}`
+    btn.append(
+      still([poseByName(nameA), TONES.rose], [poseByName(nameB), TONES.teal]),
+      caption(`${nameA} & ${nameB}`),
+    )
     btn.onclick = () => {
       pair[0] = poseByName(nameA)
       pair[1] = poseByName(nameB)
       activeSlot = 1
-      renderComparison(false)
+      renderComparison()
     }
     presetWrap.append(btn)
   }
 
   // ---------- Flow ----------
-  const dancer = createViewer(q<HTMLElement>('.yp-dancer'), { motion: true })
+  const dancer = createViewer(q<HTMLElement>('.yp-dancer'))
   const takeSelect = q<HTMLSelectElement>('.yp-take')
   const timeline = q<HTMLInputElement>('.yp-timeline')
   const speedSelect = q<HTMLSelectElement>('.yp-speed')
@@ -331,7 +352,8 @@ export function mount(root: HTMLElement): () => void {
   const heatToggle = q<HTMLInputElement>('.yp-heat-toggle')
 
   let flowMetric: FlowMetric = 'position'
-  let frames = recordings[0].frames
+  const flows = [idealFlow, ...recordings]
+  let frames = flows[0].frames
   let duration = frames[frames.length - 1].time
   let current = 0
   let clock = 0
@@ -352,14 +374,20 @@ export function mount(root: HTMLElement): () => void {
   )
 
   function displayFlow(index: number) {
-    const { time, q: rot } = frames[index]
+    // Playback falls between frames, so blend the two neighbours.
+    const k = Math.floor(index)
+    const [a, b] = [frames[k], frames[Math.min(k + 1, frames.length - 1)]]
+    const s = index - k
+    const time = a.time + (b.time - a.time) * s
+    const rot = s ? a.q.map((r, j) => r.clone().slerp(b.q[j], s)) : a.q
     const intensity = flowPlot.intensity(index)
     dancer.position(
       rot,
       region.map((r) => intensity[r] ** 2),
+      a.root && b.root && a.root.clone().lerp(b.root, s),
     )
     flowPlot.update(index)
-    timeline.value = String(index)
+    timeline.value = String(Math.round(index))
     elapsedEl.textContent = `${time.toFixed(1)}s`
   }
 
@@ -379,7 +407,7 @@ export function mount(root: HTMLElement): () => void {
       if (lastNow != null) {
         clock = (clock + ((now - lastNow) * Number(speedSelect.value)) / 1000) % duration
       }
-      const next = Math.round((clock / duration) * (frames.length - 1))
+      const next = (clock / duration) * (frames.length - 1)
       if (current !== next) {
         current = next
         displayFlow(current)
@@ -404,14 +432,16 @@ export function mount(root: HTMLElement): () => void {
     q('.yp-flow-metrics').textContent = `Path ${length.toFixed(2)} m · End gap ${(gap * 100).toFixed(1)} cm`
     q('.yp-flow-desc').textContent =
       flowMetric === 'shape'
-        ? 'Whole-body tilting is removed (modulo SO(3)). Watch Low plank fold back near Start, turning the Sun Salutation into a figure-eight.'
+        ? 'Whole-body tilting is removed (modulo SO(3)). Watch Low plank fold back near Start: it is almost Mountain Pose, lying down.'
         : 'Every frame of the Sun Salutation becomes a point on a curve. Doubling playback speed moves faster along the exact same path.'
     displayFlow(current)
   }
 
-  recordings.forEach((clip, i) => takeSelect.add(new Option(clip.name, String(i))))
+  flows.forEach((flow, i) =>
+    takeSelect.add(new Option(i ? `Recorded · ${flow.name}` : flow.name, String(i))),
+  )
   takeSelect.addEventListener('change', () => {
-    frames = recordings[Number(takeSelect.value)].frames
+    frames = flows[Number(takeSelect.value)].frames
     current = 0
     clock = 0
     preview = null

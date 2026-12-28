@@ -1,344 +1,33 @@
-import * as T from 'three'
-import { skeleton, offsets, type PoseRotations } from './rig'
+import { Quaternion, Vector3 } from 'three'
+import type { PoseRotations } from './rig'
 import type { AlignmentResult } from './geometry'
+import {
+  TONES,
+  bestYaw,
+  buildFigure,
+  extent,
+  floorOf,
+  makeCamera,
+  mix,
+  moveFigure,
+  paintFigure,
+  paintShadow,
+  type Bounds,
+  type Camera,
+  type Figure,
+  type Tones,
+} from './figure'
 
-const Y = new T.Vector3(0, 1, 0)
-const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
-const identity = new T.Quaternion()
-
-// Palette harmonized with kjallen.com (global.css + covering-spaces).
-const PALETTE = {
-  ceramic: 0xe2e6eb,
-  visor: 0x22262b,
-  poseA: 0xd9467e, // rose-magenta (#e0417f tuned for lit 3D)
-  poseB: 0x1f7a8c, // slate-teal
-  heatCold: 0xe2e6eb,
-  heatHot: 0xe0417f,
-  ring: 0xbec3c9,
-}
-
-/**
- * Smooth tapered capsule along +Y from y = 0 (hemisphere radius r0)
- * to y = length (hemisphere radius r1). Keeps joints seamlessly rounded.
- */
-function taperedCapsule(r0: number, r1: number, length: number, radial = 28): T.LatheGeometry {
-  const pts: T.Vector2[] = []
-  const capSteps = 8
-  // Bottom hemisphere centered at y = 0
-  for (let i = 0; i <= capSteps; i++) {
-    const a = -Math.PI / 2 + (i / capSteps) * (Math.PI / 2)
-    pts.push(new T.Vector2(Math.max(0.0005, Math.cos(a) * r0), Math.sin(a) * r0))
-  }
-  // Smooth waisted/tapered shaft
-  const midSteps = 6
-  for (let i = 1; i < midSteps; i++) {
-    const t = i / midSteps
-    const ease = t * t * (3 - 2 * t)
-    const r = r0 + (r1 - r0) * ease
-    pts.push(new T.Vector2(r, t * length))
-  }
-  // Top hemisphere centered at y = length
-  for (let i = 0; i <= capSteps; i++) {
-    const a = (i / capSteps) * (Math.PI / 2)
-    pts.push(new T.Vector2(Math.max(0.0005, Math.cos(a) * r1), length + Math.sin(a) * r1))
-  }
-  const geo = new T.LatheGeometry(pts, radial)
-  geo.computeVertexNormals()
-  return geo
-}
-
-/** Sculpted sleek athletic head ovoid with slightly tapered jaw. */
-function makeHeadGeometry(): T.BufferGeometry {
-  const geo = new T.SphereGeometry(1, 32, 24)
-  const pos = geo.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i)
-    const y = pos.getY(i)
-    const z = pos.getZ(i)
-    const jaw = y < 0 ? 1 + 0.16 * y : 1
-    pos.setXYZ(i, x * 0.084 * jaw, y * 0.108, z * 0.095 * jaw)
-  }
-  geo.computeVertexNormals()
-  return geo
-}
-
-/** Minimalist curved visor strip flush across the front (+Z) of the head. */
-function makeVisorGeometry(): T.BufferGeometry {
-  const geo = new T.CylinderGeometry(0.097, 0.095, 0.028, 24, 1, false, -0.78, 1.56)
-  geo.scale(0.89, 1, 1.01)
-  return geo
-}
-
-/** Sleek minimalist foot wedge pointing along +Z. */
-function makeFootGeometry(): T.BufferGeometry {
-  const geo = new T.SphereGeometry(1, 24, 18)
-  const pos = geo.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i)
-    const y = pos.getY(i)
-    const z = pos.getZ(i)
-    const toe = T.MathUtils.smoothstep(z, -0.5, 0.85)
-    const height = 0.042 - 0.02 * toe
-    pos.setXYZ(
-      i,
-      x * (0.044 + 0.008 * toe),
-      Math.max(-0.074, -0.074 + height * (1 + 1.15 * y)),
-      0.062 + 0.115 * z,
-    )
-  }
-  geo.computeVertexNormals()
-  return geo
-}
-
-/** Sleek tapered hand paddle extending along +X (mirrored for right hand). */
-function makeHandGeometry(side: 1 | -1): T.BufferGeometry {
-  const geo = taperedCapsule(0.025, 0.018, 0.115, 20)
-  geo.scale(1.25, 1, 0.52)
-  geo.rotateZ(side === 1 ? -Math.PI / 2 : Math.PI / 2)
-  return geo
-}
-
-interface LimbBone {
-  a: number
-  b: number
-  mesh: T.Mesh
-  length: number
-}
-
-interface FigurePart {
-  mesh: T.Mesh
-  joint: number
-  accent?: boolean
-}
-
-interface PoseInfo {
-  box: T.Box3
-  center: T.Vector3
-  size: T.Vector3
-}
-
-interface FigureRig {
-  root: T.Group
-  body: T.Group
-  parts: FigurePart[]
-  pose: (q: PoseRotations) => PoseInfo
-  setOpacity: (alpha: number) => void
-  setHeat: (energy: readonly number[], enabled: boolean) => void
-}
-
-interface SharedGeos {
-  head: T.BufferGeometry
-  visor: T.BufferGeometry
-  foot: T.BufferGeometry
-  handL: T.BufferGeometry
-  handR: T.BufferGeometry
-  pelvis: T.BufferGeometry
-  abdomen: T.BufferGeometry
-  ribcage: T.BufferGeometry
-  collar: T.BufferGeometry
-  neck: T.BufferGeometry
-  limbs: { a: number; b: number; geo: T.BufferGeometry; length: number }[]
-}
-
-const LIMB_SPECS: readonly [number, number, number, number][] = [
-  [1, 4, 0.074, 0.048], // L thigh
-  [2, 5, 0.074, 0.048], // R thigh
-  [4, 7, 0.048, 0.031], // L shin
-  [5, 8, 0.048, 0.031], // R shin
-  [16, 18, 0.048, 0.036], // L upper arm
-  [17, 19, 0.048, 0.036], // R upper arm
-  [18, 20, 0.036, 0.025], // L forearm
-  [19, 21, 0.036, 0.025], // R forearm
-]
-
-function createSharedGeos(): SharedGeos {
-  const pelvis = taperedCapsule(0.115, 0.098, 0.13, 28)
-  pelvis.scale(1.16, 1, 0.72)
-
-  const abdomen = taperedCapsule(0.096, 0.116, 0.155, 28)
-  abdomen.scale(1.1, 1, 0.74)
-
-  const ribcage = taperedCapsule(0.114, 0.128, 0.165, 28)
-  ribcage.scale(1.18, 1, 0.74)
-
-  const collar = taperedCapsule(0.052, 0.052, 0.34, 24)
-  collar.scale(0.95, 1, 0.78)
-
-  const neck = taperedCapsule(0.042, 0.038, 0.105, 24)
-
-  const limbs = LIMB_SPECS.map(([a, b, r0, r1]) => {
-    const length = offsets[b].length()
-    return { a, b, geo: taperedCapsule(r0, r1, length, 24), length }
-  })
-
-  return {
-    head: makeHeadGeometry(),
-    visor: makeVisorGeometry(),
-    foot: makeFootGeometry(),
-    handL: makeHandGeometry(1),
-    handR: makeHandGeometry(-1),
-    pelvis,
-    abdomen,
-    ribcage,
-    collar,
-    neck,
-    limbs,
-  }
-}
-
-function createFigure(geos: SharedGeos, scene: T.Scene, baseColor: number): FigureRig {
-  const root = new T.Group()
-  const body = new T.Group()
-  root.add(body)
-  scene.add(root)
-
-  const parts: FigurePart[] = []
-  function addMesh(geometry: T.BufferGeometry, joint: number, color = baseColor, accent = false) {
-    const mat = new T.MeshPhysicalMaterial({
-      color,
-      roughness: accent ? 0.25 : 0.38,
-      metalness: accent ? 0.15 : 0.04,
-      clearcoat: accent ? 0.6 : 0.28,
-      clearcoatRoughness: 0.32,
-    })
-    const mesh = new T.Mesh(geometry, mat)
-    mesh.castShadow = true
-    mesh.receiveShadow = false
-    body.add(mesh)
-    parts.push({ mesh, joint, accent })
-    return mesh
-  }
-
-  const pelvis = addMesh(geos.pelvis, 0)
-  const abdomen = addMesh(geos.abdomen, 3)
-  const ribcage = addMesh(geos.ribcage, 6)
-  const collar = addMesh(geos.collar, 9)
-  const neck = addMesh(geos.neck, 12)
-  const head = addMesh(geos.head, 15)
-  const visor = addMesh(geos.visor, 15, PALETTE.visor, true)
-
-  const limbs: LimbBone[] = geos.limbs.map(({ a, b, geo, length }) => ({
-    a,
-    b,
-    mesh: addMesh(geo, a),
-    length,
-  }))
-
-  const footL = addMesh(geos.foot, 7)
-  const footR = addMesh(geos.foot, 8)
-  const handL = addMesh(geos.handL, 20)
-  const handR = addMesh(geos.handR, 21)
-
-  function alignSegment(mesh: T.Mesh, pA: T.Vector3, pB: T.Vector3, nativeLen: number) {
-    const dir = pB.clone().sub(pA)
-    const len = dir.length()
-    mesh.position.copy(pA)
-    mesh.scale.set(1, len / nativeLen, 1)
-    if (len > 1e-6) mesh.quaternion.setFromUnitVectors(Y, dir.divideScalar(len))
-  }
-
-  function pose(q: PoseRotations): PoseInfo {
-    const { p, world } = skeleton(q)
-
-    // Pelvis, abdomen, ribcage follow the spine chain cleanly.
-    pelvis.position.copy(p[0])
-    pelvis.quaternion.copy(world[0])
-
-    abdomen.position.copy(p[3])
-    abdomen.quaternion.copy(world[3])
-
-    ribcage.position.copy(p[6])
-    ribcage.quaternion.copy(world[6])
-
-    // Sculpted shoulder bar spans from right shoulder to left shoulder.
-    alignSegment(collar, p[17], p[16], 0.34)
-
-    // Neck & head.
-    alignSegment(neck, p[9], p[15], 0.105)
-    head.position.copy(v(0, 0.068, 0).applyQuaternion(world[15])).add(p[15])
-    head.quaternion.copy(world[15])
-    visor.position.copy(v(0, 0.072, 0.008).applyQuaternion(world[15])).add(p[15])
-    visor.quaternion.copy(world[15])
-
-    // Limbs with seamless rounded joints.
-    for (const { a, b, mesh, length } of limbs) {
-      alignSegment(mesh, p[a], p[b], length)
-    }
-
-    // Hands and feet.
-    handL.position.copy(p[20])
-    handL.quaternion.copy(world[20])
-    handR.position.copy(p[21])
-    handR.quaternion.copy(world[21])
-
-    footL.position.copy(p[7])
-    footL.quaternion.copy(world[7])
-    footR.position.copy(p[8])
-    footR.quaternion.copy(world[8])
-
-    body.position.set(0, 0, 0)
-    root.position.set(0, 0, 0)
-    root.quaternion.identity()
-    root.updateMatrixWorld(true)
-
-    const box = new T.Box3()
-    for (const { mesh } of parts) box.expandByObject(mesh, true)
-    return { box, center: box.getCenter(v()), size: box.getSize(v()) }
-  }
-
-  function setOpacity(alpha: number) {
-    const translucent = alpha < 0.99
-    for (const { mesh } of parts) {
-      const mat = mesh.material as T.MeshPhysicalMaterial
-      mat.transparent = translucent
-      mat.opacity = alpha
-      mat.depthWrite = !translucent
-      mat.polygonOffset = translucent
-      mat.polygonOffsetFactor = -1
-      mat.polygonOffsetUnits = -1
-      mesh.renderOrder = translucent ? 2 : 0
-      mesh.castShadow = !translucent
-    }
-  }
-
-  function setHeat(energy: readonly number[], enabled: boolean) {
-    for (const { mesh, joint, accent } of parts) {
-      if (accent) continue
-      const mat = mesh.material as T.MeshPhysicalMaterial
-      if (enabled) {
-        const level = Math.min(1, Math.sqrt(Math.max(0, energy[joint] ?? 0)))
-        mat.color.set(PALETTE.heatCold).lerp(new T.Color(PALETTE.heatHot), level)
-      } else {
-        mat.color.set(baseColor)
-      }
-    }
-  }
-
-  return { root, body, parts, pose, setOpacity, setHeat }
-}
-
-function makeFloorRing(scene: T.Scene): T.Group {
-  const group = new T.Group()
-  for (const r of [0.68, 1.0]) {
-    const ring = new T.Mesh(
-      new T.RingGeometry(r, r + 0.003, 96),
-      new T.MeshBasicMaterial({
-        color: PALETTE.ring,
-        transparent: true,
-        opacity: 0.45,
-        side: T.DoubleSide,
-      }),
-    )
-    ring.rotation.x = -Math.PI / 2
-    ring.position.y = 0.001
-    group.add(ring)
-  }
-  scene.add(group)
-  return group
-}
+const ELEVATION = 0.16
+const FLOW_YAW = -1.2
+const FLOOR = '#f1f1f2'
+const SHADOW = '#e0e1e4'
+/** Yoga mat in metres; `middle` is its centre in flow coordinates. */
+const MAT = { width: 0.72, length: 1.9, middle: -0.37 }
 
 export interface PoseViewer {
-  position: (q: PoseRotations, energy: readonly number[]) => void
+  /** Show one pose. With a `root`, the figure moves over a fixed mat; otherwise it is centred. */
+  position: (q: PoseRotations, energy: readonly number[], root?: Vector3) => void
   setComparison: (
     qA: PoseRotations,
     qB: PoseRotations,
@@ -351,208 +40,245 @@ export interface PoseViewer {
   dispose: () => void
 }
 
-export function createViewer(
-  container: HTMLElement,
-  { motion = false, compare = false } = {},
-): PoseViewer {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
-  renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.06
+interface Comparison {
+  qA: PoseRotations
+  qB: PoseRotations
+  rotation: Quaternion
+  centroidA: Vector3
+  centroidB: Vector3
+  yaw: number
+  blend: number
+}
 
-  const canvas = renderer.domElement
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const slerpPose = (a: PoseRotations, b: PoseRotations, t: number): PoseRotations =>
+  a.map((q, i) => q.clone().slerp(b[i], t))
+
+function between(a: Comparison, b: Comparison, t: number): Comparison {
+  if (t >= 1) return b
+  return {
+    qA: a.qA === b.qA ? a.qA : slerpPose(a.qA, b.qA, t),
+    qB: a.qB === b.qB ? a.qB : slerpPose(a.qB, b.qB, t),
+    rotation: a.rotation.clone().slerp(b.rotation, t),
+    centroidA: a.centroidA.clone().lerp(b.centroidA, t),
+    centroidB: a.centroidB.clone().lerp(b.centroidB, t),
+    yaw: lerp(a.yaw, b.yaw, t),
+    blend: lerp(a.blend, b.blend, t),
+  }
+}
+
+const discRadius = (b: Bounds) => Math.max(0.5, (b.x1 - b.x0) / 2 + 0.1)
+
+export function createViewer(container: HTMLElement, { compare = false } = {}): PoseViewer {
+  const canvas = document.createElement('canvas')
   canvas.tabIndex = 0
+  canvas.setAttribute('role', 'img')
   canvas.setAttribute(
     'aria-label',
-    '3D pose viewer. Drag or use arrow keys to rotate, plus and minus to zoom.',
+    'Yoga figure. Drag or use arrow keys to rotate, plus and minus to zoom.',
   )
   container.prepend(canvas)
+  const ctx = canvas.getContext('2d')!
+  // Each figure is painted on its own layer, then overprinted onto the stage.
+  const layer = document.createElement('canvas')
+  const ink = layer.getContext('2d')!
 
-  const scene = new T.Scene()
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 40)
-
-  // Clean 3-point studio lighting + soft real ground shadows.
-  scene.add(new T.HemisphereLight(0xffffff, 0xd8dce3, 1.05))
-
-  const key = new T.DirectionalLight(0xfffcf8, 1.8)
-  key.position.set(-2.6, 5.2, 3.4)
-  key.castShadow = true
-  key.shadow.mapSize.set(1024, 1024)
-  key.shadow.camera.near = 0.5
-  key.shadow.camera.far = 14
-  const sc = 2.4
-  key.shadow.camera.left = -sc
-  key.shadow.camera.right = sc
-  key.shadow.camera.top = sc
-  key.shadow.camera.bottom = -sc
-  key.shadow.bias = -0.0005
-  key.shadow.radius = 4
-  scene.add(key)
-
-  const fill = new T.DirectionalLight(0xeef5ff, 0.75)
-  fill.position.set(3.5, 2.5, -2.0)
-  scene.add(fill)
-
-  const rim = new T.DirectionalLight(0xffffff, 0.6)
-  rim.position.set(0.5, 3.0, -4.5)
-  scene.add(rim)
-
-  // Shadow-catching invisible studio floor plane.
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(10, 10),
-    new T.ShadowMaterial({ opacity: 0.13 }),
-  )
-  floor.rotation.x = -Math.PI / 2
-  floor.receiveShadow = true
-  scene.add(floor)
-
-  const geos = createSharedGeos()
-  const figA = createFigure(geos, scene, compare ? PALETTE.poseA : PALETTE.ceramic)
-  const figB = compare ? createFigure(geos, scene, PALETTE.poseB) : null
-  const ringA = makeFloorRing(scene)
-  const ringB = compare ? makeFloorRing(scene) : null
-
-  const initialYaw = motion ? 1.24 : 0.44
-  const initialElevation = motion ? 0.14 : 0.18
-  let yaw = initialYaw
-  let elevation = initialElevation
-  let zoom = 1
-  let heat = false
   let width = 0
   let height = 0
-
-  let singleFrame: { q: PoseRotations; energy: readonly number[] } | null = null
-  let cmp: { infoA: PoseInfo; infoB: PoseInfo; alignment: AlignmentResult } | null = null
-  let blend = 0
-  let targetBlend = 0
-  let animRaf = 0
-  let animStart = 0
-  let animFrom = 0
+  let turn = 0
+  let elevation = ELEVATION
+  let zoom = 1
+  let heat = false
+  let single: { q: PoseRotations; energy: readonly number[]; root?: Vector3 } | null = null
+  let from: Comparison | null = null
+  let to: Comparison | null = null
+  let shown: Comparison | null = null
+  let raf = 0
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  function renderCamera(target: T.Vector3, spanX: number, spanY: number) {
-    const span = Math.max(motion ? 1.85 : 1.72, spanY + 0.34, ((spanX + 0.34) * height) / width)
-    const h = span / zoom
-    const w = (h * width) / height
-    Object.assign(camera, { top: h / 2, bottom: -h / 2, left: -w / 2, right: w / 2 })
-    camera.updateProjectionMatrix()
-    camera.position.setFromSphericalCoords(6, Math.PI / 2 - elevation, yaw).add(target)
-    camera.lookAt(target)
-    renderer.setViewport(0, 0, width, height)
-    renderer.render(scene, camera)
+  interface Frame {
+    camera: Camera
+    scale: number
+    x: number
+    y: number
+  }
+
+  function floorDisc(frame: Frame, fig: Figure, alpha: number) {
+    const tilt = frame.camera.toward.y
+    if (alpha <= 0.01 || tilt <= 0) return
+    const { right, up } = frame.camera
+    const flat = new Vector3().crossVectors(right, new Vector3(0, 1, 0))
+    const b = extent(fig, right, flat)
+    const r = discRadius(b) * frame.scale
+    // Painted behind the figures, so the floor never shows through them.
+    ctx.globalCompositeOperation = 'destination-over'
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = SHADOW
+    paintShadow(ctx, fig, frame)
+    const depth = ((b.y0 + b.y1) / 2) * flat.dot(up)
+    ctx.fillStyle = FLOOR
+    ctx.beginPath()
+    ctx.ellipse(
+      frame.x + ((b.x0 + b.x1) / 2) * frame.scale,
+      frame.y - depth * frame.scale,
+      r,
+      r * tilt,
+      0,
+      0,
+      Math.PI * 2,
+    )
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.globalCompositeOperation = 'source-over'
+  }
+
+  function mat(frame: Frame, fig: Figure) {
+    if (frame.camera.toward.y <= 0) return
+    const { right, up } = frame.camera
+    ctx.globalCompositeOperation = 'destination-over'
+    ctx.fillStyle = SHADOW
+    paintShadow(ctx, fig, frame)
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => {
+      const c = new Vector3((x * MAT.width) / 2, 0, (z * MAT.length) / 2)
+      return [frame.x + c.dot(right) * frame.scale, frame.y - c.dot(up) * frame.scale] as const
+    })
+    ctx.fillStyle = ctx.strokeStyle = FLOOR
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 6
+    ctx.beginPath()
+    for (const [x, y] of corners) ctx.lineTo(x, y)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.globalCompositeOperation = 'source-over'
+  }
+
+  function print(frame: Frame, fig: Figure, tones: Tones, gap = 1, energy?: readonly number[]) {
+    ink.clearRect(0, 0, width, height)
+    paintFigure(ink, fig, {
+      ...frame,
+      tones,
+      gap: Math.max(1.2, 0.0125 * frame.scale) * gap,
+      heat: energy,
+    })
+    ctx.globalCompositeOperation = 'multiply'
+    ctx.drawImage(layer, 0, 0, width, height)
+    ctx.globalCompositeOperation = 'source-over'
   }
 
   function drawSingle() {
-    if (!singleFrame || !width || !height) return
-    const { q, energy } = singleFrame
-    const info = figA.pose(q)
-    figA.setHeat(energy, heat)
-    figA.root.position.set(-info.center.x, -info.box.min.y, -info.center.z)
-    const extent = Math.abs(Math.cos(yaw)) * info.size.x + Math.abs(Math.sin(yaw)) * info.size.z
-    renderCamera(v(0, info.size.y / 2, 0), extent, info.size.y)
+    if (!single) return
+    const camera = makeCamera(FLOW_YAW + turn, elevation)
+    const fig = buildFigure(single.q)
+    const { root } = single
+    if (root) moveFigure(fig, new Vector3(root.x, root.y, root.z - MAT.middle))
+    else {
+      const flat = new Vector3().crossVectors(camera.right, new Vector3(0, 1, 0))
+      const b = extent(fig, camera.right, flat)
+      moveFigure(
+        fig,
+        camera.right
+          .clone()
+          .multiplyScalar(-(b.x0 + b.x1) / 2)
+          .addScaledVector(flat, -(b.y0 + b.y1) / 2)
+          .setY(-floorOf(fig)),
+      )
+    }
+    // One fixed scale for the whole recording, so the dancer never appears to grow or shrink.
+    const scale = Math.min(height / 2.45, width / 2.1) * zoom
+    const frame = { camera, scale, x: width / 2, y: height / 2 + scale * 0.98 }
+    print(frame, fig, TONES.rose, 1, heat ? single.energy : undefined)
+    if (root) mat(frame, fig)
+    else floorDisc(frame, fig, 1)
   }
 
   function drawCompare() {
-    if (!cmp || !figB || !ringB || !width || !height) return
-    const { infoA, infoB, alignment } = cmp
-    const t = blend
-    const halfWidth = Math.max(0.68, (infoA.size.x + infoB.size.x) * 0.34 + 0.24)
-    const sep = halfWidth * (1 - t)
+    if (!shown) return
+    const { qA, qB, rotation, centroidA, centroidB, yaw, blend: t } = shown
+    const camera = makeCamera(yaw + turn, elevation)
+    const { right, up } = camera
+    const flat = new Vector3().crossVectors(right, new Vector3(0, 1, 0))
+    const figA = buildFigure(qA)
+    const figB = buildFigure(qB)
+    const [a, b] = [extent(figA, right, flat), extent(figB, right, flat)]
+    const [wA, wB] = [a.x1 - a.x0, b.x1 - b.x0]
+    const total = wA + wB + 0.2
 
-    const offsetA = v(-infoA.center.x - sep, -infoA.box.min.y, -infoA.center.z)
-    figA.body.position.set(0, 0, 0)
-    figA.root.position.copy(offsetA)
-    figA.root.quaternion.identity()
-    figA.setOpacity(1)
+    // Side by side along the screen; aligned, both share the middle.
+    const place = (fig: Figure, box: Bounds, x: number) =>
+      right
+        .clone()
+        .multiplyScalar(x - (box.x0 + box.x1) / 2)
+        .addScaledVector(flat, -(box.y0 + box.y1) / 2)
+        .setY(-floorOf(fig))
+    const posA = place(figA, a, ((wA - total) / 2) * (1 - t))
+    const apart = place(figB, b, (total - wB) / 2).add(centroidB)
+    const together = posA.clone().add(centroidA)
+    moveFigure(figA, posA)
+    moveFigure(figB, apart.lerp(together, t), new Quaternion().slerp(rotation, t), centroidB)
 
-    const cB = alignment.centroidB
-    const cA = alignment.centroidA
-    figB.body.position.copy(cB).negate()
-
-    const posB0 = v(-infoB.center.x + sep + cB.x, -infoB.box.min.y + cB.y, -infoB.center.z + cB.z)
-    const posB1 = v(offsetA.x + cA.x, offsetA.y + cA.y, offsetA.z + cA.z)
-    figB.root.position.lerpVectors(posB0, posB1, t)
-    figB.root.quaternion.copy(identity).slerp(alignment.rotation, t)
-    figB.setOpacity(1 - 0.54 * t)
-
-    ringA.position.set(-sep, 0, 0)
-    ringB.position.set(sep, 0, 0)
-    ringB.visible = t < 0.96
-    ringB.children.forEach((m) => {
-      ;((m as T.Mesh).material as T.MeshBasicMaterial).opacity = 0.45 * (1 - t)
-    })
-
-    const box = new T.Box3()
-    figA.root.updateMatrixWorld(true)
-    figB.root.updateMatrixWorld(true)
-    for (const { mesh } of figA.parts) box.expandByObject(mesh, true)
-    for (const { mesh } of figB.parts) box.expandByObject(mesh, true)
-    const size = box.getSize(v())
-    const center = box.getCenter(v())
-    const extent = Math.abs(Math.cos(yaw)) * size.x + Math.abs(Math.sin(yaw)) * size.z
-    renderCamera(v(center.x, Math.max(size.y * 0.5, center.y), center.z), extent, size.y)
+    const [ea, eb] = [extent(figA, right, up), extent(figB, right, up)]
+    const x0 = Math.min(ea.x0, eb.x0)
+    const x1 = Math.max(ea.x1, eb.x1)
+    const y0 = Math.min(ea.y0, eb.y0, -Math.max(discRadius(a), discRadius(b)) * camera.toward.y)
+    const y1 = Math.max(ea.y1, eb.y1)
+    const scale =
+      Math.min(width / Math.max(1.5, x1 - x0 + 0.2), height / Math.max(1.5, y1 - y0 + 0.24)) * zoom
+    const frame = {
+      camera,
+      scale,
+      x: width / 2 - ((x0 + x1) / 2) * scale,
+      y: height / 2 + ((y0 + y1) / 2) * scale,
+    }
+    const tint = (a: Tones, b: Tones): Tones => ({ near: mix(a.near, b.near, t), far: mix(a.far, b.far, t) })
+    print(frame, figA, tint(TONES.rose, TONES.roseInk), 1 - t)
+    print(frame, figB, tint(TONES.teal, TONES.tealInk), 1 - t)
+    floorDisc(frame, figA, 1)
+    floorDisc(frame, figB, 1 - t)
   }
 
   function draw() {
+    if (!width || !height) return
+    ctx.clearRect(0, 0, width, height)
     if (compare) drawCompare()
     else drawSingle()
-  }
-
-  function animateTo(nextTarget: number) {
-    targetBlend = nextTarget
-    if (reducedMotion || Math.abs(blend - targetBlend) < 1e-4) {
-      cancelAnimationFrame(animRaf)
-      blend = targetBlend
-      draw()
-      return
-    }
-    cancelAnimationFrame(animRaf)
-    animFrom = blend
-    animStart = performance.now()
-    const duration = 560
-    function tick(now: number) {
-      const p = Math.min(1, (now - animStart) / duration)
-      const ease = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2
-      blend = animFrom + (targetBlend - animFrom) * ease
-      draw()
-      if (p < 1) animRaf = requestAnimationFrame(tick)
-    }
-    animRaf = requestAnimationFrame(tick)
   }
 
   const ro = new ResizeObserver(() => {
     width = container.clientWidth
     height = container.clientHeight
     if (!width || !height) return
-    renderer.setSize(width, height, false)
+    const dpr = Math.min(devicePixelRatio, 3)
+    for (const [c, g] of [[canvas, ctx], [layer, ink]] as const) {
+      c.width = Math.round(width * dpr)
+      c.height = Math.round(height * dpr)
+      g.setTransform(dpr, 0, 0, dpr, 0, 0)
+    }
     draw()
   })
   ro.observe(container)
 
   function rotate(dx: number, dy: number) {
-    yaw -= dx
-    elevation = T.MathUtils.clamp(elevation + dy, -0.25, 1.4)
+    turn -= dx
+    elevation = Math.max(0, Math.min(1.4, elevation + dy))
     draw()
   }
   function magnify(factor: number) {
-    zoom = T.MathUtils.clamp(zoom * factor, 0.6, 2.8)
+    zoom = Math.max(0.6, Math.min(2.8, zoom * factor))
     draw()
   }
 
-  let last: PointerEvent | null = null
-  const onDown = (e: PointerEvent) => {
+  let last: { x: number; y: number } | null = null
+  canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId)
-    last = e
-  }
-  const onMove = (e: PointerEvent) => {
-    if (last && canvas.hasPointerCapture(e.pointerId)) {
-      rotate((e.clientX - last.clientX) * 0.01, (e.clientY - last.clientY) * 0.009)
-      last = e
-    }
-  }
-  const onKey = (e: KeyboardEvent) => {
+    last = { x: e.clientX, y: e.clientY }
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    if (!last || !canvas.hasPointerCapture(e.pointerId)) return
+    rotate((e.clientX - last.x) * 0.01, (e.clientY - last.y) * 0.009)
+    last = { x: e.clientX, y: e.clientY }
+  })
+  canvas.addEventListener('keydown', (e) => {
     const controls: Record<string, [number, number]> = {
       ArrowLeft: [-0.15, 0],
       ArrowRight: [0.15, 0],
@@ -563,32 +289,46 @@ export function createViewer(
       e.preventDefault()
       rotate(...controls[e.key])
     }
-    if (e.key === '+' || e.key === '-') magnify(e.key === '+' ? 1.15 : 1 / 1.15)
-  }
-  canvas.addEventListener('pointerdown', onDown)
-  canvas.addEventListener('pointermove', onMove)
-  canvas.addEventListener('keydown', onKey)
+    if (e.key === '+' || e.key === '=') magnify(1.15)
+    if (e.key === '-') magnify(1 / 1.15)
+  })
 
   return {
-    position(q, energy) {
-      singleFrame = { q, energy }
+    position(q, energy, root) {
+      single = { q, energy, root }
       draw()
     },
     setComparison(qA, qB, alignment, aligned, animate = true) {
-      if (!figB) return
-      const infoA = figA.pose(qA)
-      const infoB = figB.pose(qB)
-      cmp = { infoA, infoB, alignment }
-      if (animate) animateTo(aligned ? 1 : 0)
-      else {
-        cancelAnimationFrame(animRaf)
-        blend = targetBlend = aligned ? 1 : 0
-        draw()
+      const next: Comparison = {
+        qA,
+        qB,
+        rotation: alignment.rotation.clone(),
+        centroidA: alignment.centroidA.clone(),
+        centroidB: alignment.centroidB.clone(),
+        yaw: bestYaw(qA, qB),
+        blend: aligned ? 1 : 0,
       }
+      cancelAnimationFrame(raf)
+      if (!animate || reducedMotion || !shown) {
+        shown = to = next
+        draw()
+        return
+      }
+      from = shown
+      to = next
+      const start = performance.now()
+      const duration = from.blend === next.blend ? 480 : 900
+      const tick = (now: number) => {
+        const s = Math.max(0, Math.min(1, (now - start) / duration))
+        shown = between(from!, to!, s < 0.5 ? 4 * s ** 3 : 1 - (2 - 2 * s) ** 3 / 2)
+        draw()
+        if (s < 1) raf = requestAnimationFrame(tick)
+      }
+      raf = requestAnimationFrame(tick)
     },
     reset() {
-      yaw = initialYaw
-      elevation = initialElevation
+      turn = 0
+      elevation = ELEVATION
       zoom = 1
       draw()
     },
@@ -598,18 +338,8 @@ export function createViewer(
       return heat
     },
     dispose() {
-      cancelAnimationFrame(animRaf)
+      cancelAnimationFrame(raf)
       ro.disconnect()
-      canvas.removeEventListener('pointerdown', onDown)
-      canvas.removeEventListener('pointermove', onMove)
-      canvas.removeEventListener('keydown', onKey)
-      scene.traverse((o) => {
-        const m = o as T.Mesh
-        if (m.geometry) m.geometry.dispose()
-        if (Array.isArray(m.material)) m.material.forEach((x) => x.dispose())
-        else if (m.material) m.material.dispose()
-      })
-      renderer.dispose()
       canvas.remove()
     },
   }

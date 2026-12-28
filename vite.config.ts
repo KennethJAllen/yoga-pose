@@ -8,8 +8,7 @@ export default defineConfig({
         manualChunks(id) {
           const capture = id.match(/\/(cmu-\d+)\.json$/)
           if (capture) return capture[1]
-          if (id.endsWith('/three.core.js')) return 'three-core'
-          if (id.endsWith('/three.module.js')) return 'three-renderer'
+          if (id.includes('/node_modules/three/')) return 'three-math'
         },
       },
     },

@@ -1,3 +1,4 @@
+import { TONES, thumbnail } from './figure'
 import type { NamedPose } from './data'
 import type { Point2D } from './mds'
 
@@ -24,59 +25,25 @@ function convexHull(pts: readonly Point2D[]): Point2D[] {
   return lower.concat(upper)
 }
 
+/** Rounded outline at a fixed distance around a group, so every member sits inside it. */
 function drawClusterBlob(ctx: CanvasRenderingContext2D, pts: readonly Point2D[], color: string) {
   if (!pts.length) return
-  ctx.save()
-  ctx.fillStyle = color + '18'
-  ctx.strokeStyle = color + '44'
-  ctx.lineWidth = 1.25
-  if (pts.length === 1) {
-    ctx.beginPath()
-    ctx.arc(pts[0][0], pts[0][1], 18, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-    ctx.restore()
-    return
-  }
-  if (pts.length === 2) {
-    const [a, b] = pts
-    const angle = Math.atan2(b[1] - a[1], b[0] - a[0])
-    const r = 16
-    ctx.beginPath()
-    ctx.arc(a[0], a[1], r, angle + Math.PI / 2, angle + (3 * Math.PI) / 2)
-    ctx.arc(b[0], b[1], r, angle - Math.PI / 2, angle + Math.PI / 2)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-    ctx.restore()
-    return
-  }
+  const r = 20
   const hull = convexHull(pts)
-  const cx = hull.reduce((s, p) => s + p[0], 0) / hull.length
-  const cy = hull.reduce((s, p) => s + p[1], 0) / hull.length
-  const expanded: Point2D[] = hull.map(([x, y]) => {
-    const dx = x - cx,
-      dy = y - cy
-    const len = Math.hypot(dx, dy) || 1
-    return [x + (dx / len) * 16, y + (dy / len) * 16]
-  })
+  const n = hull.length
   ctx.beginPath()
-  const n = expanded.length
-  for (let i = 0; i < n; i++) {
-    const p0 = expanded[i]
-    const p1 = expanded[(i + 1) % n]
-    const mx = (p0[0] + p1[0]) / 2
-    const my = (p0[1] + p1[1]) / 2
-    if (i === 0) {
-      const prev = expanded[n - 1]
-      ctx.moveTo((prev[0] + p0[0]) / 2, (prev[1] + p0[1]) / 2)
+  if (n === 1) ctx.arc(hull[0][0], hull[0][1], r, 0, Math.PI * 2)
+  else {
+    // The hull winds with positive cross product, so outward normals trail each edge by 90°.
+    const normal = (i: number) => {
+      const [a, b] = [hull[(i + n) % n], hull[(i + 1) % n]]
+      return Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2
     }
-    ctx.quadraticCurveTo(p0[0], p0[1], mx, my)
+    for (let i = 0; i < n; i++) ctx.arc(hull[i][0], hull[i][1], r, normal(i - 1), normal(i))
   }
   ctx.closePath()
+  ctx.fillStyle = color + '1c'
   ctx.fill()
-  ctx.stroke()
-  ctx.restore()
 }
 
 export interface PoseAtlas {
@@ -132,8 +99,8 @@ export function createAtlas(el: HTMLElement, onSelect: (pose: NamedPose) => void
     if (!width || !height || !current.length) return
     ctx.clearRect(0, 0, width, height)
 
-    const padX = 52
-    const padY = 38
+    const padX = 48
+    const padY = 40
     const xs = current.map((p) => p[0])
     const ys = current.map((p) => p[1])
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2
@@ -166,8 +133,8 @@ export function createAtlas(el: HTMLElement, onSelect: (pose: NamedPose) => void
       ctx.setLineDash([5, 4])
       ctx.moveTo(x1, y1)
       ctx.lineTo(x2, y2)
-      ctx.strokeStyle = 'rgba(26, 26, 26, 0.35)'
-      ctx.lineWidth = 1.5
+      ctx.strokeStyle = 'rgba(26, 26, 26, 0.4)'
+      ctx.lineWidth = 1.25
       ctx.stroke()
       ctx.restore()
     }
@@ -212,7 +179,7 @@ export function createAtlas(el: HTMLElement, onSelect: (pose: NamedPose) => void
       const [x, y] = screenPoints[i]
       const text = poses[i].name
       const slot = indices.indexOf(i)
-      ctx.font = `${slot < 0 ? 500 : 650} ${slot < 0 ? 11.5 : 12.5}px "Source Sans 3 Variable", system-ui, sans-serif`
+      ctx.font = `${slot < 0 ? 500 : 650} ${slot < 0 ? 12.5 : 13.5}px "Source Sans 3 Variable", system-ui, sans-serif`
       const w = ctx.measureText(text).width
       const pad = slot < 0 ? 10 : 15
       for (const [l, t] of [
@@ -274,9 +241,17 @@ export function createAtlas(el: HTMLElement, onSelect: (pose: NamedPose) => void
     canvas.style.cursor = hover < 0 ? 'default' : 'pointer'
     tip.hidden = hover < 0
     if (hover < 0) return
-    tip.textContent = poses[hover].name
+    if (tip.dataset.pose !== poses[hover].name) {
+      const { name, q } = poses[hover]
+      tip.dataset.pose = name
+      const caption = document.createElement('span')
+      caption.textContent = name
+      const slot = pair.findIndex((p) => p?.name === name)
+      tip.replaceChildren(thumbnail(q, slot === 0 ? TONES.rose : TONES.teal, 92, 92), caption)
+    }
     tip.style.left = Math.max(4, Math.min(width - tip.offsetWidth - 4, e.offsetX + 10)) + 'px'
-    tip.style.top = Math.max(4, e.offsetY - tip.offsetHeight - 12) + 'px'
+    const above = e.offsetY - tip.offsetHeight - 14
+    tip.style.top = (above >= 4 ? above : e.offsetY + 18) + 'px'
   }
   const onClick = (e: MouseEvent) => {
     const i = hit(e)

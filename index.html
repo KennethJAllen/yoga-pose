@@ -16,7 +16,7 @@
             same body shape rotated by <span data-tex="132^\circ"></span>. Toggle
             <strong>Ignore whole-body rotation</strong> below to watch the figures align and the
             entire pose map reorganize—then switch to <strong>Sun Salutation Flow</strong> to follow
-            a recorded sequence as a curve through the same space.
+            a whole sequence as a curve through the same space.
           </p>
 
           <div id="yp-app"></div>
@@ -100,9 +100,10 @@
             <h2>A flow as a curve</h2>
             <p>
               Once a pose is a point, a moving body traces a curve
-              <span data-tex="\gamma : [0, \tau] \to \mathcal{P}"></span> through pose space. A
-              recorded Sun Salutation starts and finishes near Mountain Pose, drawing a loop whose
-              total arc length
+              <span data-tex="\gamma : [0, \tau] \to \mathcal{P}"></span> through pose space. A Sun
+              Salutation starts and finishes in Mountain Pose, drawing a closed loop. (The default
+              here is an idealized sequence, choreographed from key poses; the menu also has six
+              motion-capture recordings.) Its total arc length
             </p>
             <div
               class="cs-math-block"
@@ -114,17 +115,16 @@
               traveling the exact same distance through pose space.
             </p>
             <p>
-              The nicest surprise happens when you switch the
-              <strong>Sun Salutation Flow</strong> map to
-              <strong>Ignore whole-body rotation</strong>. With gravity included, the flow reads as
-              one wide loop—<strong>Low plank</strong> sits near the far edge,
-              <span data-tex="0.63\text{ m}"></span> away from Mountain. Quotient out whole-body
-              rotation and <strong>Low plank</strong> pulls straight back to within
-              <span data-tex="0.15\text{ m}"></span> of Start (an
-              <span data-tex="84^\circ"></span> pitch), folding the single loop into a
-              <strong>figure-eight</strong>. Halfway through a Sun Salutation, your body quietly
-              revisits Mountain Pose—just lying sideways in gravity—separating the descent to plank
-              from the return through backbend and Downward Dog.
+              The nicest surprise happens when you switch the <strong>Sun Salutation Flow</strong>
+              map to <strong>Ignore whole-body rotation</strong>. With gravity included, <strong>Low
+              plank</strong> sits near the far edge, <span data-tex="0.65\text{ m}"></span> away
+              from Mountain. Quotient out whole-body rotation and <strong>Low plank</strong> pulls
+              straight back to within <span data-tex="0.17\text{ m}"></span> of Start (an
+              <span data-tex="86^\circ"></span> pitch), so the path doubles back on itself; the
+              recorded takes trace a rough <strong>figure-eight</strong>. Halfway through a Sun
+              Salutation, your body quietly revisits Mountain Pose—just lying sideways in
+              gravity—separating the descent to plank from the return through backbend and Downward
+              Dog.
             </p>
 
             <p class="yp-foot">

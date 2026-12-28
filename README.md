@@ -1,12 +1,13 @@
 # The Geometry of Yoga
 
 **What makes two yoga poses similar, and what shape is a Sun Salutation?**
-Built in strict TypeScript + Three.js + KaTeX as a drop-in page for
+Built in strict TypeScript + Canvas 2D + KaTeX (with Three.js for its vector and
+quaternion math) as a drop-in page for
 [kjallen.com](https://kjallen.com).
 
 ## Run locally
 
-Use Node.js 22.12+ and a WebGL 2 browser:
+Use Node.js 22.12+ and any modern browser:
 
 ```sh
 npm ci
@@ -64,6 +65,23 @@ reparameterization-invariant path length
 $\mathcal{L}(\gamma) = \int_0^\tau \|\dot{\gamma}(t)\|\,dt$. Projecting the
 recorded flow into $\mathcal{P}/SO(3)$ pulls **Low plank** back near **Start**
 (`0.63 m → 0.15 m`, `84°` pitch), folding the single loop into a figure-eight.
+
+## The figure
+
+[figure.ts](src/yoga-pose/figure.ts) draws the body as a flat 2D illustration. Each limb
+is the union of ellipsoids swept along a bone; under orthographic projection these are
+plain ellipses, so the silhouette is clean from every angle. Limbs are painted back to
+front with a thin cut-out where they overlap, and limbs on the far side of the body are
+lighter. [viewer.ts](src/yoga-pose/viewer.ts) handles rotation, comparison and transitions.
+
+## The idealized flow
+
+The default Sun Salutation in [ideal.ts](src/yoga-pose/ideal.ts) is choreographed, not
+recorded. Its key poses set the pelvis, spine and contacts; monotone cubic curves join
+them, and two-bone inverse kinematics solves the arms and legs, so planted hands and feet
+stay fixed on the mat. To adjust the sequence or its timing, edit `KEYS`. In this flow Low
+plank moves from `0.65 m` to `0.17 m` from Start modulo $SO(3)$ (`86°` pitch). The
+recordings remain in the Sequence menu.
 
 ## Recordings and attribution
 
