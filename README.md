@@ -17,22 +17,6 @@ npm run dev
 Run `npm run build` to typecheck (`tsc --noEmit`) and build the static bundle in
 `dist/`. Run `npm test` to execute the Vitest suite.
 
-## Drop into kjallen.com (Astro)
-
-The interactive app lives in the self-contained module directory
-[src/yoga-pose/](src/yoga-pose/) (exporting `mount(root: HTMLElement): () => void`)
-and uses the exact same dependencies (`three`, `@types/three`, `katex`,
-`@fontsource-variable/source-sans-3`, `vitest`) and CSS variables as
-`kennethjallen.github.io`:
-
-1. Copy `src/yoga-pose/` to `src/yoga-pose/` in the Astro site.
-2. Copy [astro/index.astro](astro/index.astro) to `src/pages/yoga-pose/index.astro`.
-
-The article around the app lives once, in [article.html](src/yoga-pose/article.html).
-Both the local page and the Astro page typeset its math at build time.
-
-No extra packages or configuration changes are needed.
-
 ## Mathematical overview
 
 Model the body as a continuous metric tree $T$ of total length $L$. A pose $P$
