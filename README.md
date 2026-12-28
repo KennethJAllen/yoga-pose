@@ -40,46 +40,77 @@ static site in `dist/` and `npm run preview` to serve it.
 
 ## From a body to a point
 
-Model the skeleton as a tree of segments. At arc length $s$, a pose gives
-a position $x(s)$ relative to the pelvis and an orientation $R(s)$ in a
-common world frame. The skeleton is piecewise rigid, so position varies
-linearly along each segment, and orientation can jump at a joint.
+Earlier versions modeled a pose as $J = 21$ independent joint rotations in
+$SO(3)^J$. That representation depends on how finely the skeleton is
+subdivided: splitting a fixed bend $\theta$ uniformly across $n$ joints shrinks
+an unweighted squared sum as $n(\theta/n)^2 = \theta^2/n \to 0$, and the large
+torsion group $H_1(SO(3)^J; \mathbb{Z}) \cong (\mathbb{Z}/2)^J$ is largely an
+artifact of discretization.
 
-For total modeled length $L$, region weights $w_e$ and a difference
-$g_e(s)$, the body score in [geometry.js](src/geometry.js) is
+Instead, model the body as a **metric tree** $T$ of total modeled length $L$
+with arc-length coordinate $s$. An idealized pose is a continuous orientation
+field $R: T \to SO(3)$ (as in Cosserat rods), inducing pelvis-relative
+positions $x: T \to \mathbb{R}^3$ and local curvature/twist
+$\Omega(s) = R(s)^{-1}\frac{dR(s)}{ds}$. Because a tree is contractible, the
+unrestricted pose space $\mathcal{P} = C(T, SO(3)) \simeq SO(3)$ has
+$H_1(\mathcal{P}; \mathbb{Z}) \cong \mathbb{Z}/2$ (or $0$ with fixed root
+orientation) regardless of subdivision.
+
+Given region weights $w(s)$, three length-normalized $L^2$ metrics on $T$
+answer different geometric questions:
 
 $$
-d(P,Q)^2 = \frac{1}{L} \sum_e w_e \int_0^{L_e} g_e(s)^2\,ds.
+\begin{aligned}
+d_{\mathrm{pos}}(P,Q)^2 &= \frac{1}{L}\int_T w(s)\,\|x_P(s) - x_Q(s)\|^2\,ds && \text{(position, m)} \\
+d_{\mathrm{ori}}(P,Q)^2 &= \frac{1}{L}\int_T w(s)\,d_{SO(3)}\!\left(R_P(s), R_Q(s)\right)^2 ds && \text{(orientation, rad)} \\
+d_{\mathrm{bend}}(P,Q)^2 &= \frac{1}{L}\int_T w(s)\,\|\Omega_P(s) - \Omega_Q(s)\|^2\,ds && \text{(bend \& twist, rad/m)}
+\end{aligned}
 $$
 
-| Measure | What differs | How the integral is evaluated |
+where $d_{SO(3)}(A,B) = \arccos\!\left(\frac{\mathrm{tr}(A^\top B)-1}{2}\right)$
+is the shortest geodesic angle on $SO(3)$.
+
+On the piecewise-rigid skeleton in [geometry.js](src/geometry.js) (including
+short tip extensions for the hands, head, and toes), let $L_j$ be the total
+outgoing segment length at joint $j$:
+
+| Measure | Discrete evaluation | Notes |
 |---|---|---|
-| Position (m) | Distance between matching points with pelvis origins aligned | Two Gauss points integrate squared displacement exactly on each straight segment |
-| Orientation (rad) | Shortest angle between world orientations, including twist | Each rigid segment contributes its length times squared angle |
-| Bend & twist (rad/m) | Shortest angular difference between corresponding parent-relative rotations divided by total outgoing length at that joint | Treat the difference as evenly distributed over that length. The pelvis contributes zero |
+| Position (m) | Two-point Gauss quadrature on each straight segment | Exact for linear $x(s)$ with pelvis origins aligned |
+| Orientation (rad) | $\frac{1}{L}\sum_j w_j L_j\,d_{SO(3)}(R_j^P, R_j^Q)^2$ | Constant world orientation along each rigid segment |
+| Bend & twist (rad/m) | $\frac{1}{L}\sum_{j \neq 0} w_j \theta_j^2 / L_j$ | Spreads parent-relative angle $\theta_j$ uniformly over $L_j$; pelvis is $0$ |
 
-The third measure estimates a difference in local bending and twisting.
-It uses the relative rotation between samples, which avoids subtracting two
-rotation vectors on opposite sides of the 180° cut. A uniform turn spread
-proportionally over smaller lengths gives the same integrated bend score.
-The lengths assigned to joints are a modeling choice. The score cannot
-recover unmeasured curvature. All three scores include short extensions for
-the hands, head and toes. Only bend ignores rotation of the whole figure.
+In the bend measure, $\theta_j = d_{SO(3)}(R_{\mathrm{rel},j}^P, R_{\mathrm{rel},j}^Q)$
+uses the relative rotation between poses rather than subtracting rotation
+vectors, avoiding jumps across the 180° cut. A uniform bend distributed
+proportionally across subdivided lengths gives the same integrated score,
+though the lengths assigned to joints are a modeling choice and cannot recover
+unmeasured curvature. Only bend ignores rotation of the whole figure.
 
 The sliders multiply each region's contribution, keeping $L$ fixed.
-Percentages divide each contribution by the squared score. At zero all shares
-are zero. Heat on a comparison figure uses the largest contribution as its
-reference. The viewer frames the figures individually for legibility.
+Percentages divide each contribution by $d(P,Q)^2$ (all zero when $d = 0$).
+Heat on a comparison figure uses the largest contribution as its reference.
+The viewer frames the figures individually for legibility.
 
 ## From a point to a curve
 
-**Flow** sums the whole-body distances between successive recorded frames to
-estimate path length. The gap uses only the first and last frames. For
-example, the first excerpt from take 30 travels about 10.26 m through
-position space and finishes about 4.5 cm from its initial pose. These are
-body-length-weighted measurements on the model. They do not describe
-travel across the floor. Speed changes in the player leave the samples
-untouched. Sampling rate and tracking noise can affect the length.
+A yoga flow is a space-time map $R: T \times [0,\tau] \to SO(3)$ (or
+$T \times S^1 \to SO(3)$ for a periodic loop)—a curve $\gamma(t)$ through pose
+space. Its **path length**
+
+$$
+\mathcal{L}(\gamma) = \int_0^\tau \|\dot{\gamma}(t)\|\,dt
+\approx \sum_{k=1}^{N} d(\gamma(t_{k-1}), \gamma(t_k))
+$$
+
+is invariant to time reparameterization, so changing playback speed leaves the
+distance traveled unchanged. **Flow** estimates path length by summing
+whole-body distances between successive recorded frames, while the gap compares
+only the first and last frames. For example, the first excerpt from take 30
+travels about 10.26 m through position space and finishes about 4.5 cm from its
+initial pose. These are body-length-weighted measurements on the model, not
+travel across the floor. Sampling rate and tracking noise can affect the
+length.
 
 For each recording and measure, PCA fits up to 48 evenly spaced reference
 frames and projects all frames into the first two directions. The displayed
