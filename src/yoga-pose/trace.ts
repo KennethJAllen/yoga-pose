@@ -26,6 +26,25 @@ function addEl(
   return el
 }
 
+interface Stop {
+  text: string
+  i: number
+  /** Whether the flow is here for the first time, rather than returning. */
+  first: boolean
+}
+
+function keyPoses(frames: readonly FlowFrame[]): Stop[] {
+  const seen = new Set<string>()
+  return frames.flatMap(({ landmark }, i) => {
+    const text = landmark || (i === 0 ? 'Start' : '')
+    if (!text) return []
+    const first = !seen.has(text)
+    seen.add(text)
+    return [{ text, i, first }]
+  })
+}
+
+/** Label each key pose once: returning to it is the same point on the path. */
 function labelPath(
   svg: SVGSVGElement,
   points: readonly Point2D[],
@@ -33,16 +52,14 @@ function labelPath(
   w: number,
   h: number,
 ) {
-  const boxes: [number, number, number][] = []
-  const named = new Set<string>()
-  frames.forEach(({ landmark }, i) => {
-    const text = landmark || (i === 0 ? 'Start' : '')
-    // A pose the flow returns to is one point on the path, so label it once.
-    if (!text || named.has(text)) return
-    named.add(text)
-    const [x, y] = points[i]
-    const label = addEl(svg, 'text', { 'data-index': i }, text) as SVGTextElement
-    const half = label.getComputedTextLength() / 2 + 4
+  const stops = keyPoses(frames).filter(({ first }) => first)
+  const dots = stops.map(({ i }) => points[i])
+  for (const [cx, cy] of dots) addEl(svg, 'circle', { cx, cy, r: 4, class: 'yp-trace-stop' })
+
+  const labels = stops.map(({ text, i }, k) => {
+    const el = addEl(svg, 'text', { 'data-index': i }, text) as SVGTextElement
+    const half = el.getComputedTextLength() / 2 + 4
+    const [x, y] = dots[k]
     const spots = [
       [0, -18],
       [0, 18],
@@ -53,30 +70,45 @@ function labelPath(
       [half, 16],
       [-half, 16],
     ]
-      .map(([dx, dy]) => [x + dx, y + dy] as const)
-      .filter(
-        ([cx, cy]) =>
-          cx >= half &&
-          cx <= w - half &&
-          cy >= 10 &&
-          cy <= h - 10 &&
-          !boxes.some(([a, b, r]) => Math.abs(a - cx) < r + half && Math.abs(b - cy) < 21),
-      )
-    // Prefer a spot clear of the path; on a crowded plot, a label may sit on top of it.
-    const spot =
-      spots.find(([cx, cy]) =>
-        points.every(([a, b]) => Math.abs(a - cx) >= half || Math.abs(b - cy) >= 11),
-      ) ?? spots[0]
-    if (spot) {
-      const [cx, cy] = spot
-      boxes.push([cx, cy, half])
-      label.setAttribute('x', String(cx))
-      label.setAttribute('y', String(cy))
-      addEl(svg, 'circle', { cx: x, cy: y, r: 4, class: 'yp-trace-stop' })
-      return
-    }
-    label.remove()
+      .map(([dx, dy]): Point2D => [x + dx, y + dy])
+      .filter(([cx, cy]) => {
+        // How far the label's edge is from a dot; it must read as belonging to its own.
+        const gap = ([u, v]: Point2D) => Math.hypot(Math.max(0, Math.abs(u - cx) - half), v - cy)
+        const inside = cx >= half && cx <= w - half && cy >= 10 && cy <= h - 10
+        return inside && dots.every((dot, j) => j === k || gap(dot) > Math.max(9, gap(dots[k]) - 8))
+      })
+    // Prefer spots clear of the path; on a crowded plot, a label may sit on top of it.
+    const clear = ([cx, cy]: Point2D) =>
+      points.every(([a, b]) => Math.abs(a - cx) >= half || Math.abs(b - cy) >= 11)
+    return { el, half, spots: [...spots.filter(clear), ...spots.filter((s) => !clear(s))] }
   })
+
+  // Place labels one by one. Whenever one finds no room, start over with it going first.
+  type Label = (typeof labels)[number]
+  let order = labels
+  let best = new Map<Label, Point2D>()
+  for (let attempt = 0; attempt < 3 * labels.length && best.size < labels.length; attempt++) {
+    const placed = new Map<Label, Point2D>()
+    for (const label of order) {
+      const spot = label.spots.find(([x, y]) =>
+        [...placed].every(
+          ([other, [u, v]]) => Math.abs(u - x) >= other.half + label.half || Math.abs(v - y) >= 21,
+        ),
+      )
+      if (spot) placed.set(label, spot)
+    }
+    if (placed.size > best.size) best = placed
+    const missed = order.filter((label) => !placed.has(label))
+    order = [...missed, ...order.filter((label) => placed.has(label))]
+  }
+  for (const label of labels) {
+    const spot = best.get(label)
+    if (!spot) label.el.remove()
+    else {
+      label.el.setAttribute('x', String(spot[0]))
+      label.el.setAttribute('y', String(spot[1]))
+    }
+  }
 }
 
 /** Read a series at a fractional index. */
@@ -156,29 +188,33 @@ function drawTimeline(svg: SVGSVGElement, frames: readonly FlowFrame[], times: r
   addEl(svg, 'path', { d: `M${margin} ${track}H${width - margin}`, class: 'yp-trace-future' })
   const past = addEl(svg, 'path', { class: 'yp-trace-past' })
 
-  // Labels sit in one row beneath the track, spilling into a second where they would collide.
-  const rowEnds = new Array<number>(Math.floor((svg.clientHeight - track - 8) / line)).fill(-Infinity)
-  frames.forEach(({ landmark }, i) => {
-    const text = landmark || (i === 0 ? 'Start' : '')
-    if (!text) return
-    const at = x(times[i])
-    addEl(svg, 'circle', { cx: at, cy: track, r: 4, class: 'yp-trace-stop' })
+  const stops = keyPoses(frames)
+  for (const { i } of stops) {
+    addEl(svg, 'circle', { cx: x(times[i]), cy: track, r: 4, class: 'yp-trace-stop' })
+  }
+  // Labels sit in rows beneath the track. First visits to a pose are placed ahead of returns to
+  // it, and on a narrow screen returns go unlabelled.
+  const roomy = width > 30 * stops.length
+  const rows: [number, number][][] = roomy ? [[], []] : [[], [], []]
+  const returns = roomy ? stops.filter((s) => !s.first) : []
+  for (const { text, i } of [...stops.filter((s) => s.first), ...returns]) {
     const label = addEl(svg, 'text', { 'data-index': i }, text) as SVGTextElement
     const half = label.getComputedTextLength() / 2
-    const ideal = Math.max(half, Math.min(width - half, at))
-    // The nearest free spot in each row; a small nudge along is better than losing it.
-    const centers = rowEnds.map((end) => Math.max(ideal, end + 6 + half))
-    let row = centers.indexOf(ideal)
-    if (row < 0) row = centers.findIndex((c) => c < ideal + 14 && c + half <= width)
-    if (row < 0) {
+    const spots = [0, 7, -7, 14, -14].flatMap((nudge) =>
+      rows.map((row, k) => ({ row, k, at: x(times[i]) + nudge })),
+    )
+    const spot = spots
+      .map((s) => ({ ...s, at: Math.max(half, Math.min(width - half, s.at)) }))
+      .find(({ row, at }) => row.every(([l, r]) => at + half + 6 < l || at - half - 6 > r))
+    if (!spot) {
       label.remove()
-      return
+      continue
     }
-    const center = centers[row]
-    rowEnds[row] = center + half
-    label.setAttribute('x', String(center))
-    label.setAttribute('y', String(track + 19 + row * line))
-  })
+    spot.row.push([spot.at - half, spot.at + half])
+    label.setAttribute('x', String(spot.at))
+    label.setAttribute('y', String(track + 19 + spot.k * line))
+  }
+  svg.style.height = `${track + 11 + line * rows.filter((row) => row.length).length}px`
   const cursor = addEl(svg, 'circle', { cy: track, r: 7, class: 'yp-trace-cursor' })
 
   return {

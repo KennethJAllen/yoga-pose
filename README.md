@@ -49,9 +49,12 @@ quaternion eigenproblem. Under $\mathcal{P}/SO(3)$:
 
 A Sun Salutation traces a closed curve $\gamma: [0,\tau] \to \mathcal{P}$ with
 reparameterization-invariant path length
-$\mathcal{L}(\gamma) = \int_0^\tau \|\dot{\gamma}(t)\|\,dt$, `7.31 m` for the flow here.
+$\mathcal{L}(\gamma) = \int_0^\tau \|\dot{\gamma}(t)\|\,dt$, `7.31 m` for Sun Salutation A.
 Projecting it into $\mathcal{P}/SO(3)$ shortens it to `4.65 m` and pulls **Low plank** back
 near **Start** (`0.65 m → 0.17 m`, `86°` pitch), so the path doubles back on itself.
+In Sun Salutation B (`14.67 m → 9.48 m`), **Chair** lands near **Down dog**
+(`0.91 m → 0.15 m`), but the right and left **Warrior I** stay `0.24 m` apart: they are
+mirror images, and $SO(3)$ contains no reflections.
 
 ## The figure
 
@@ -68,10 +71,10 @@ choreographed: key poses set the pelvis, spine and contacts, monotone cubic curv
 them, and two-bone inverse kinematics solves the arms and legs, so planted hands and feet
 stay fixed on the mat ([choreography.ts](src/yoga-pose/choreography.ts)).
 
-To add a flow, list its key poses in `flows.ts` and add an entry to `flows`; the path,
-timeline and tests pick it up, and a picker appears once there are two. The solver only
-bends the body forward and back, so flows that turn the hips or feet out, such as the
-Warriors, need it extended first.
+To add a flow, list its steps in `flows.ts` and add an entry to `flows`; the picker, path,
+timeline and tests pick it up. The pelvis and feet can turn out, as in Warrior I, but the
+chest always faces forward, so poses that open sideways, such as Warrior II and Triangle,
+need the solver extended first.
 
 ## Earlier analysis
 
