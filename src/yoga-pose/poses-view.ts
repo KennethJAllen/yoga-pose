@@ -38,10 +38,21 @@ const TEMPLATE = `
 </div>
 
 <div class="yp-readout">
-  <div class="yp-stat" data-metric="position"><span>With gravity</span><strong></strong></div>
-  <div class="yp-stat" data-metric="shape"><span>Body shape only</span><strong></strong></div>
+  <div class="yp-stat" data-metric="position"><span>With gravity</span><strong></strong> <small>different</small></div>
+  <div class="yp-stat" data-metric="shape"><span>Body shape only</span><strong></strong> <small>different</small></div>
   <div class="yp-stat" data-angle><span>Best 3D rotation</span><strong></strong></div>
 </div>
+<details class="yp-method">
+  <summary>How is the percent difference calculated?</summary>
+  <ol>
+    <li><b>Line up the poses.</b> With gravity, the pelvises are placed together and neither pose is
+      turned. For body shape only, B is also turned and shifted to fit A as closely as possible.</li>
+    <li><b>Measure the gap.</b> Take the distance from each point on body A to the same point on body B,
+      and average it over the whole body (as a root mean square).</li>
+    <li><b>Divide by the largest gap.</b> <span class="yp-method-scale"></span></li>
+  </ol>
+  <p class="yp-method-example"></p>
+</details>
 
 <div class="yp-shelf">
   <span class="yp-label">Rotated pairs to try</span>
@@ -85,6 +96,16 @@ export function createPosesView(root: HTMLElement): PosesView {
   const map = createAtlas(q('.yp-map'), (pose) => {
     if (pose !== pair[1]) show([pair[1], pose])
   })
+  // Both metrics share one scale, so their percentages can be compared: 100% is the most
+  // different pair in the catalog as performed. Ignoring rotation can only bring poses closer.
+  const largest = Math.max(...position.distances.flat())
+  const farthest = position.distances.findIndex((row) => row.includes(largest))
+  const extremes = [farthest, position.distances[farthest].indexOf(largest)].map((i) => catalog[i].name)
+  const cm = (metres: number) => `${(metres * 100).toFixed(1)} cm`
+  q('.yp-method-scale').textContent =
+    `100% is the most different pair of poses here with gravity, ${extremes.join(' and ')}, ` +
+    `${cm(largest)} apart. Both percentages use this scale.`
+
   let metric: FlowMetric = 'position'
   let pair: [NamedPose, NamedPose] = [poseByName('Upward Staff'), poseByName('Downward Dog')]
 
@@ -117,11 +138,17 @@ export function createPosesView(root: HTMLElement): PosesView {
     q('.yp-name-a span').textContent = a.name
     q('.yp-name-b span').textContent = b.name
     q('.yp-map-hint').textContent = `Click a pose to compare it with ${b.name}`
+    const sums = { position: '', shape: '' }
     for (const m of ['position', 'shape'] as const) {
+      const gap = spaces[m].distances[i][j]
+      const percent = `${Math.round((100 * gap) / largest)}%`
+      sums[m] = `${cm(gap)} ÷ ${cm(largest)} = ${percent}`
       const stat = q(`[data-metric="${m}"]`)
-      stat.querySelector('strong')!.textContent = `${spaces[m].distances[i][j].toFixed(2)} m`
+      stat.querySelector('strong')!.textContent = percent
       stat.classList.toggle('is-active', m === metric)
     }
+    q('.yp-method-example').textContent =
+      `${a.name} and ${b.name}: ${sums.position} with gravity, and ${sums.shape} for body shape only.`
     q('[data-angle] strong').textContent = `${Math.round((alignment.angle * 180) / Math.PI)}°`
     for (const { tile, poses } of tiles) {
       tile.setAttribute('aria-pressed', String(poses[0] === a && poses[1] === b))

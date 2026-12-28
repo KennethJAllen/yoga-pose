@@ -38,7 +38,11 @@ $$
 
 In [geometry.ts](src/yoga-pose/geometry.ts), aligning the body-length centroids
 reduces this to a closed-form Procrustes problem solved via Horn's $4\times 4$
-quaternion eigenproblem. Under $\mathcal{P}/SO(3)$:
+quaternion eigenproblem.
+
+The explorer shows both distances as a percent difference, dividing each by the largest
+gravity-aware distance in the catalog (Upward Salute ↔ Handstand, `1.29 m`). In metres,
+under $\mathcal{P}/SO(3)$:
 
 - **Upward Staff ↔ Downward Dog** collapses from `1.18 m` to `0.05 m` (`132°` rotation).
 - **Handstand ↔ Upward Salute** collapses from `1.29 m` to `0.04 m` (`180°` flip).
