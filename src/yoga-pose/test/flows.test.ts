@@ -3,7 +3,7 @@ import { Vector3 } from 'three'
 import { distance2, type FlowMetric } from '../geometry'
 import { HANDS } from '../choreography'
 import { poseByName } from '../data'
-import { flows, pathLength, type FlowFrame as Frame } from '../flows'
+import { flows, type FlowFrame as Frame } from '../flows'
 import { skeleton } from '../rig'
 
 it('names every flow uniquely, with a caption for each geometry and a cover on its path', () => {
@@ -57,6 +57,15 @@ describe('planted hands', () => {
     }
   })
 })
+
+/** Distance travelled through pose space, however fast the flow is performed. */
+function pathLength(frames: readonly Frame[], metric: FlowMetric): number {
+  let length = 0
+  for (let i = 1; i < frames.length; i++) {
+    length += Math.sqrt(distance2(frames[i - 1].q, frames[i].q, metric))
+  }
+  return length
+}
 
 describe('Sun Salutation A', () => {
   const { frames } = flows[0]

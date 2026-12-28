@@ -245,8 +245,7 @@
 .yp-readout {
   display: flex;
   gap: 1rem 3rem;
-  padding: 1.25rem 0;
-  border-bottom: 1px solid var(--yp-line);
+  padding: 1.25rem 0 0.75rem;
 }
 
 .yp-stat span {
@@ -256,7 +255,6 @@
 }
 
 .yp-stat strong {
-  display: block;
   font-size: 1.75rem;
   font-weight: 600;
   line-height: 1.15;
@@ -266,6 +264,37 @@
 
 .yp-stat:not(.is-active)[data-metric] strong {
   color: #a3a3a8;
+}
+
+.yp-stat small {
+  font-size: 0.92rem;
+  color: var(--yp-muted-strong);
+}
+
+.yp-method {
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid var(--yp-line);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--yp-soft);
+}
+
+.yp-method summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--yp-muted-strong);
+}
+
+.yp-method ol {
+  max-width: 44rem;
+  margin: 0.6rem 0;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+
+.yp-method p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Small stills to pick from */

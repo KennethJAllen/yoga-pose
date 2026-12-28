@@ -1,5 +1,5 @@
 import { TONES, thumbnail } from './figure'
-import { flows, pathLength, type Flow } from './flows'
+import { flows, type Flow } from './flows'
 import type { FlowMetric } from './geometry'
 import { createTrace } from './trace'
 import { createViewer } from './viewer'
@@ -24,7 +24,6 @@ const TEMPLATE = `
   <div class="yp-card">
     <div class="yp-card-head">
       <span class="yp-label">Path through pose space</span>
-      <span class="yp-quiet yp-length"></span>
     </div>
     <div class="yp-path"></div>
     <div class="yp-card-foot"><span>Drag along the path, or click a pose</span></div>
@@ -134,7 +133,6 @@ export function createFlowsView(root: HTMLElement): FlowsView {
     tiles.forEach((tile, i) => tile.setAttribute('aria-pressed', String(flows[i] === flow)))
     trace.load(flow.frames, metric)
     q('.yp-flow-name').textContent = flow.name
-    q('.yp-length').textContent = `${pathLength(flow.frames, metric).toFixed(2)} m`
     q('.yp-caption').textContent = flow.caption[metric]
     display(current)
   }

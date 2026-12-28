@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three'
 import { BACK, FRONT, choreograph, type Foot, type Key } from './choreography'
-import { distance2, type FlowMetric } from './geometry'
+import type { FlowMetric } from './geometry'
 import type { PoseRotations } from './rig'
 
 export interface FlowFrame {
@@ -127,19 +127,10 @@ export const flows: readonly Flow[] = [
     cover: 'Warrior I, right',
     caption: {
       position:
-        'Down dog is the hub: the path leaves it for each Warrior in turn. The two look stacked only because the map is flat; they are 0.53 m apart.',
+        'Down dog is the hub: the path leaves it for each Warrior in turn. The two look stacked only because the map is flat; as poses they are far apart.',
       shape:
         'Chair lands close to Down dog. The two Warriors stay apart: they are mirror images, which no rotation can match.',
     },
     frames: choreograph(timed(sunSalutationB)),
   },
 ]
-
-/** Distance travelled through pose space, however fast the flow is performed. */
-export function pathLength(frames: readonly FlowFrame[], metric: FlowMetric): number {
-  let length = 0
-  for (let i = 1; i < frames.length; i++) {
-    length += Math.sqrt(distance2(frames[i - 1].q, frames[i].q, metric))
-  }
-  return length
-}
