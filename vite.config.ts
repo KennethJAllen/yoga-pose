@@ -20,8 +20,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          const capture = id.match(/\/(cmu-\d+)\.json$/)
-          if (capture) return capture[1]
           if (id.includes('/node_modules/three/')) return 'three-math'
         },
       },

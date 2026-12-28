@@ -5,7 +5,6 @@ import { skeleton } from '../rig'
 import {
   align,
   bodyLength,
-  contributions,
   lengths,
   positionDistance2,
   quotientDistance2,
@@ -57,8 +56,6 @@ describe('metric-tree distances & Procrustes mod SO(3)', () => {
     const ba = align(b, a)
     expect(ab.distance2).toBeCloseTo(ba.distance2, 10)
     expect(ab.distance2).toBeCloseTo(quotientDistance2(a, b), 10)
-    expect(ab.contributions.reduce((s, x) => s + x, 0)).toBeCloseTo(ab.distance2, 10)
-    expect(contributions(a, b, 'shape').reduce((s, x) => s + x, 0)).toBeCloseTo(ab.distance2, 10)
     expect(ab.distance2).toBeLessThanOrEqual(positionDistance2(a, b) + 1e-10)
   })
 

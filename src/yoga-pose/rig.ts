@@ -55,11 +55,6 @@ export const offsets: readonly Vector3[] = [
   [-0.258, 0, 0],
 ].map(([x, y, z]) => new Vector3(x, y, z))
 
-export const regions = ['Arms', 'Legs', 'Spine', 'Head'] as const
-export const jointRegion: readonly number[] = [
-  -1, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 3, 0, 0, 3, 0, 0, 0, 0, 0, 0,
-]
-
 export type PoseRotations = readonly Quaternion[]
 
 export interface SkeletonState {

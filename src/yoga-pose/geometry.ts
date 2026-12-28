@@ -2,16 +2,12 @@ import { Quaternion, Vector3 } from 'three'
 import {
   offsets,
   parents,
-  jointRegion,
   skeleton,
   type PoseRotations,
   type SkeletonState,
 } from './rig'
 
 export type FlowMetric = 'position' | 'shape'
-
-// Pelvis supports the two hip connectors and first spine segment, grouped with Spine.
-export const region: readonly number[] = jointRegion.map((r, j) => (j === 0 ? 2 : r))
 
 const branches: Vector3[][] = parents.map(() => [])
 parents.forEach((parent, j) => {
@@ -37,7 +33,6 @@ interface GaussPoint {
   y: number
   z: number
   w: number
-  joint: number
 }
 
 interface CenteredGauss {
@@ -95,7 +90,6 @@ function gaussPoints({ p, world }: SkeletonState): GaussPoint[] {
           y: p[j].y + t * delta.y,
           z: p[j].z + t * delta.z,
           w,
-          joint: j,
         })
       }
     }
@@ -238,7 +232,6 @@ export interface AlignmentResult {
   angle: number
   centroidA: Vector3
   centroidB: Vector3
-  contributions: number[]
 }
 
 /**
@@ -258,7 +251,6 @@ export function align(a: PoseRotations, b: PoseRotations): AlignmentResult {
   const rotation = new Quaternion(vec[1], vec[2], vec[3], vec[0]).normalize()
   if (rotation.w < 0) rotation.set(-rotation.x, -rotation.y, -rotation.z, -rotation.w)
 
-  const out = new Array<number>(parents.length).fill(0)
   const tmp = new Vector3()
   const cA = ua.centroid
   const cB = ub.centroid
@@ -268,9 +260,7 @@ export function align(a: PoseRotations, b: PoseRotations): AlignmentResult {
     const rx = tmp.x - (pa[k].x - cA.x)
     const ry = tmp.y - (pa[k].y - cA.y)
     const rz = tmp.z - (pa[k].z - cA.z)
-    const val = pa[k].w * (rx * rx + ry * ry + rz * rz)
-    out[pa[k].joint] += val
-    d2 += val
+    d2 += pa[k].w * (rx * rx + ry * ry + rz * rz)
   }
 
   return {
@@ -279,7 +269,6 @@ export function align(a: PoseRotations, b: PoseRotations): AlignmentResult {
     angle: 2 * Math.acos(Math.min(1, Math.abs(rotation.w))),
     centroidA: cA.clone(),
     centroidB: cB.clone(),
-    contributions: out,
   }
 }
 
@@ -309,20 +298,4 @@ export function positionDistance2(a: PoseRotations, b: PoseRotations): number {
 
 export function distance2(a: PoseRotations, b: PoseRotations, metric: FlowMetric): number {
   return metric === 'shape' ? quotientDistance2(a, b) : positionDistance2(a, b)
-}
-
-export function contributions(a: PoseRotations, b: PoseRotations, metric: FlowMetric): number[] {
-  if (metric === 'shape') return align(a, b).contributions
-  const sa = sampleOf(a)
-  const sb = sampleOf(b)
-  const xa = (sa.position ??= positionFeatures(sa))
-  const xb = (sb.position ??= positionFeatures(sb))
-  return xa.map((row, j) => {
-    let val = 0
-    for (let k = 0; k < row.length; k++) {
-      const diff = row[k] - xb[j][k]
-      val += diff * diff
-    }
-    return val
-  })
 }

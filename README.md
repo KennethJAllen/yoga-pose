@@ -47,11 +47,11 @@ quaternion eigenproblem. Under $\mathcal{P}/SO(3)$:
   reorganizes poses from gravity-based groups (*Standing / Seated / Floor*) into
   intrinsic body-shape groups.
 
-A recorded Sun Salutation traces a curve $\gamma: [0,\tau] \to \mathcal{P}$ with
+A Sun Salutation traces a closed curve $\gamma: [0,\tau] \to \mathcal{P}$ with
 reparameterization-invariant path length
-$\mathcal{L}(\gamma) = \int_0^\tau \|\dot{\gamma}(t)\|\,dt$. Projecting the
-recorded flow into $\mathcal{P}/SO(3)$ pulls **Low plank** back near **Start**
-(`0.63 m → 0.15 m`, `84°` pitch), folding the single loop into a figure-eight.
+$\mathcal{L}(\gamma) = \int_0^\tau \|\dot{\gamma}(t)\|\,dt$, `7.31 m` for the flow here.
+Projecting it into $\mathcal{P}/SO(3)$ shortens it to `4.65 m` and pulls **Low plank** back
+near **Start** (`0.65 m → 0.17 m`, `86°` pitch), so the path doubles back on itself.
 
 ## The figure
 
@@ -63,32 +63,18 @@ lighter. [viewer.ts](src/yoga-pose/viewer.ts) handles rotation, comparison and t
 
 ## Flows
 
-The flows are defined in [flows.ts](src/yoga-pose/flows.ts). All but one are choreographed,
-not recorded. Key poses set the pelvis, spine and contacts; monotone cubic curves join
+The flows are defined in [flows.ts](src/yoga-pose/flows.ts). Each is
+choreographed: key poses set the pelvis, spine and contacts, monotone cubic curves join
 them, and two-bone inverse kinematics solves the arms and legs, so planted hands and feet
 stay fixed on the mat ([choreography.ts](src/yoga-pose/choreography.ts)).
 
-| Flow | Length with gravity | Length modulo $SO(3)$ |
-| --- | --- | --- |
-| Sun Salutation | `7.31 m` | `4.65 m` |
-| Half Salutation | `4.86 m` | `2.96 m` |
-| Vinyasa | `1.40 m` | `0.86 m` |
-| Sun Salutation, recorded | `10.26 m` | `7.88 m` |
+To add a flow, list its key poses in `flows.ts` and add an entry to `flows`; the path,
+timeline and tests pick it up, and a picker appears once there are two. The solver only
+bends the body forward and back, so flows that turn the hips or feet out, such as the
+Warriors, need it extended first.
 
-In the choreographed Sun Salutation, Low plank moves from `0.65 m` to `0.17 m` from Start
-modulo $SO(3)$ (`86°` pitch).
+## Earlier analysis
 
-To add a flow, list its key poses in `flows.ts` and add an entry to `flows`; the picker,
-path, timeline and tests pick it up. The solver only bends the body forward and back, so
-flows that turn the hips or feet out, such as the Warriors, need it extended first.
-
-## Recording and attribution
-
-The recorded Sun Salutation is bundled as [cmu-30.json](src/yoga-pose/cmu-30.json).
-Motion capture data comes from the
-[CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/) (Subject 144,
-take 30, NSF EIA-0196217), with
-[BVH conversion by Bruce Hahne](https://github.com/una-dinosauria/cmu-mocap).
-
-The earlier exploratory case study and loop homology notes remain in
-[analysis/README.md](analysis/README.md) and [analysis/homology.md](analysis/homology.md).
+An exploratory case study and loop homology notes, based on motion capture from the CMU
+Graphics Lab, remain in [analysis/README.md](analysis/README.md) and
+[analysis/homology.md](analysis/homology.md).

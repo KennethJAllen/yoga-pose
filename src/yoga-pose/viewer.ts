@@ -26,8 +26,8 @@ const SHADOW = '#e0e1e4'
 const MAT = { width: 0.72, length: 1.9, middle: -0.37 }
 
 export interface PoseViewer {
-  /** Show one pose. With a `root`, the figure moves over a fixed mat; otherwise it is centred. */
-  position: (q: PoseRotations, root?: Vector3) => void
+  /** Show one pose with its pelvis at `root`, on a mat that stays still. */
+  position: (q: PoseRotations, root: Vector3) => void
   setComparison: (
     qA: PoseRotations,
     qB: PoseRotations,
@@ -91,7 +91,7 @@ export function createViewer(
   let turn = 0
   let elevation = ELEVATION
   let zoom = 1
-  let single: { q: PoseRotations; root?: Vector3 } | null = null
+  let single: { q: PoseRotations; root: Vector3 } | null = null
   let from: Comparison | null = null
   let to: Comparison | null = null
   let shown: Comparison | null = null
@@ -172,25 +172,12 @@ export function createViewer(
     const camera = makeCamera(FLOW_YAW + turn, elevation)
     const fig = buildFigure(single.q)
     const { root } = single
-    if (root) moveFigure(fig, new Vector3(root.x, root.y, root.z - MAT.middle))
-    else {
-      const flat = new Vector3().crossVectors(camera.right, new Vector3(0, 1, 0))
-      const b = extent(fig, camera.right, flat)
-      moveFigure(
-        fig,
-        camera.right
-          .clone()
-          .multiplyScalar(-(b.x0 + b.x1) / 2)
-          .addScaledVector(flat, -(b.y0 + b.y1) / 2)
-          .setY(-floorOf(fig)),
-      )
-    }
+    moveFigure(fig, new Vector3(root.x, root.y, root.z - MAT.middle))
     // One fixed scale for the whole flow, so the dancer never appears to grow or shrink.
     const scale = Math.min(height / 2.45, width / 2.1) * zoom
     const frame = { camera, scale, x: width / 2, y: height / 2 + scale * 0.98 }
     print(frame, fig, TONES.rose)
-    if (root) mat(frame, fig)
-    else floorDisc(frame, fig, 1)
+    mat(frame, fig)
   }
 
   function drawCompare() {
