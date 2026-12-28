@@ -27,7 +27,7 @@ const MAT = { width: 0.72, length: 1.9, middle: -0.37 }
 
 export interface PoseViewer {
   /** Show one pose. With a `root`, the figure moves over a fixed mat; otherwise it is centred. */
-  position: (q: PoseRotations, energy: readonly number[], root?: Vector3) => void
+  position: (q: PoseRotations, root?: Vector3) => void
   setComparison: (
     qA: PoseRotations,
     qB: PoseRotations,
@@ -35,8 +35,6 @@ export interface PoseViewer {
     aligned: boolean,
     animate?: boolean,
   ) => void
-  reset: () => void
-  toggleHeat: () => boolean
   dispose: () => void
 }
 
@@ -69,7 +67,12 @@ function between(a: Comparison, b: Comparison, t: number): Comparison {
 
 const discRadius = (b: Bounds) => Math.max(0.5, (b.x1 - b.x0) / 2 + 0.1)
 
-export function createViewer(container: HTMLElement, { compare = false } = {}): PoseViewer {
+/** `resetButton` restores the default view, and is shown only once the view has been changed. */
+export function createViewer(
+  container: HTMLElement,
+  resetButton: HTMLButtonElement,
+  { compare = false } = {},
+): PoseViewer {
   const canvas = document.createElement('canvas')
   canvas.tabIndex = 0
   canvas.setAttribute('role', 'img')
@@ -88,8 +91,7 @@ export function createViewer(container: HTMLElement, { compare = false } = {}): 
   let turn = 0
   let elevation = ELEVATION
   let zoom = 1
-  let heat = false
-  let single: { q: PoseRotations; energy: readonly number[]; root?: Vector3 } | null = null
+  let single: { q: PoseRotations; root?: Vector3 } | null = null
   let from: Comparison | null = null
   let to: Comparison | null = null
   let shown: Comparison | null = null
@@ -153,13 +155,12 @@ export function createViewer(container: HTMLElement, { compare = false } = {}): 
     ctx.globalCompositeOperation = 'source-over'
   }
 
-  function print(frame: Frame, fig: Figure, tones: Tones, gap = 1, energy?: readonly number[]) {
+  function print(frame: Frame, fig: Figure, tones: Tones, gap = 1) {
     ink.clearRect(0, 0, width, height)
     paintFigure(ink, fig, {
       ...frame,
       tones,
       gap: Math.max(1.2, 0.0125 * frame.scale) * gap,
-      heat: energy,
     })
     ctx.globalCompositeOperation = 'multiply'
     ctx.drawImage(layer, 0, 0, width, height)
@@ -184,10 +185,10 @@ export function createViewer(container: HTMLElement, { compare = false } = {}): 
           .setY(-floorOf(fig)),
       )
     }
-    // One fixed scale for the whole recording, so the dancer never appears to grow or shrink.
+    // One fixed scale for the whole flow, so the dancer never appears to grow or shrink.
     const scale = Math.min(height / 2.45, width / 2.1) * zoom
     const frame = { camera, scale, x: width / 2, y: height / 2 + scale * 0.98 }
-    print(frame, fig, TONES.rose, 1, heat ? single.energy : undefined)
+    print(frame, fig, TONES.rose)
     if (root) mat(frame, fig)
     else floorDisc(frame, fig, 1)
   }
@@ -261,12 +262,25 @@ export function createViewer(container: HTMLElement, { compare = false } = {}): 
   function rotate(dx: number, dy: number) {
     turn -= dx
     elevation = Math.max(0, Math.min(1.4, elevation + dy))
+    resetButton.hidden = false
     draw()
   }
   function magnify(factor: number) {
     zoom = Math.max(0.6, Math.min(2.8, zoom * factor))
+    resetButton.hidden = false
     draw()
   }
+  function reset() {
+    turn = 0
+    elevation = ELEVATION
+    zoom = 1
+    // Hiding the focused button would drop keyboard users back at the top of the page.
+    if (document.activeElement === resetButton) canvas.focus({ preventScroll: true })
+    resetButton.hidden = true
+    draw()
+  }
+  resetButton.hidden = true
+  resetButton.addEventListener('click', reset)
 
   let last: { x: number; y: number } | null = null
   canvas.addEventListener('pointerdown', (e) => {
@@ -294,8 +308,8 @@ export function createViewer(container: HTMLElement, { compare = false } = {}): 
   })
 
   return {
-    position(q, energy, root) {
-      single = { q, energy, root }
+    position(q, root) {
+      single = { q, root }
       draw()
     },
     setComparison(qA, qB, alignment, aligned, animate = true) {
@@ -325,17 +339,6 @@ export function createViewer(container: HTMLElement, { compare = false } = {}): 
         if (s < 1) raf = requestAnimationFrame(tick)
       }
       raf = requestAnimationFrame(tick)
-    },
-    reset() {
-      turn = 0
-      elevation = ELEVATION
-      zoom = 1
-      draw()
-    },
-    toggleHeat() {
-      heat = !heat
-      draw()
-      return heat
     },
     dispose() {
       cancelAnimationFrame(raf)

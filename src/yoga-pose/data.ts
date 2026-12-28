@@ -8,13 +8,6 @@ export interface NamedPose {
   readonly q: PoseRotations
 }
 
-export const familyColors: Record<PoseFamily, string> = {
-  Standing: '#7467cf',
-  Balance: '#c47f22',
-  Seated: '#4b9a70',
-  Floor: '#5482b8',
-}
-
 const both = (...vectors: Vec3Tuple[]): [Vec3Tuple[], Vec3Tuple[]] => [
   vectors,
   vectors.map(([x, y, z]) => [-x, y, z] as Vec3Tuple),

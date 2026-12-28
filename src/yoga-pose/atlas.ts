@@ -46,13 +46,14 @@ function drawClusterBlob(ctx: CanvasRenderingContext2D, pts: readonly Point2D[],
   ctx.fill()
 }
 
+const CLUSTER_COLORS = ['#7467cf', '#c47f22', '#4b9a70', '#5482b8']
+export const CLUSTER_COUNT = CLUSTER_COLORS.length
+
 export interface PoseAtlas {
   setState: (
     poses: readonly NamedPose[],
     coords: readonly Point2D[],
-    groups: readonly (string | number)[],
-    palette: Record<string | number, string>,
-    drawHulls: boolean,
+    clusters: readonly number[],
     animate?: boolean,
   ) => void
   setPair: (pair: [NamedPose, NamedPose]) => void
@@ -71,9 +72,7 @@ export function createAtlas(el: HTMLElement, onSelect: (pose: NamedPose) => void
   let fromCoords: Point2D[] = []
   let targetCoords: Point2D[] = []
   let screenPoints: Point2D[] = []
-  let groups: readonly (string | number)[] = []
-  let palette: Record<string | number, string> = {}
-  let drawHulls = false
+  let clusters: readonly number[] = []
   let pair: [NamedPose | null, NamedPose | null] = [null, null]
   let width = 0
   let height = 0
@@ -114,15 +113,9 @@ export function createAtlas(el: HTMLElement, onSelect: (pose: NamedPose) => void
       height / 2 - (y - cy) * scale,
     ])
 
-    if (drawHulls) {
-      const byGroup = new Map<string | number, Point2D[]>()
-      groups.forEach((g, i) => {
-        const list = byGroup.get(g) ?? []
-        list.push(screenPoints[i])
-        byGroup.set(g, list)
-      })
-      for (const [g, pts] of byGroup) drawClusterBlob(ctx, pts, palette[g])
-    }
+    CLUSTER_COLORS.forEach((color, k) =>
+      drawClusterBlob(ctx, screenPoints.filter((_, i) => clusters[i] === k), color),
+    )
 
     const indices = pair.map((p) => (p ? poses.indexOf(p) : -1))
     if (indices[0] >= 0 && indices[1] >= 0 && indices[0] !== indices[1]) {
@@ -148,7 +141,7 @@ export function createAtlas(el: HTMLElement, onSelect: (pose: NamedPose) => void
 
     poses.forEach((_, i) => {
       disk(screenPoints[i], 6.5, '#ffffff')
-      disk(screenPoints[i], 5, palette[groups[i]])
+      disk(screenPoints[i], 5, CLUSTER_COLORS[clusters[i]])
     })
 
     ctx.textBaseline = 'middle'
@@ -275,11 +268,9 @@ export function createAtlas(el: HTMLElement, onSelect: (pose: NamedPose) => void
   document.fonts.ready.then(draw)
 
   return {
-    setState(nextPoses, nextCoords, nextGroups, nextPalette, nextHulls, animate = true) {
+    setState(nextPoses, nextCoords, nextClusters, animate = true) {
       poses = nextPoses
-      groups = nextGroups
-      palette = nextPalette
-      drawHulls = nextHulls
+      clusters = nextClusters
       const norm = normalize(nextCoords)
       if (!current.length || current.length !== norm.length || !animate || reducedMotion) {
         cancelAnimationFrame(raf)

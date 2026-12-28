@@ -19,8 +19,6 @@ interface Blob {
 interface Part {
   /** Unit vector from the midline out to this limb's side of the body. */
   side?: Vector3
-  /** Joint whose movement energy colours this part. */
-  joint: number
   blobs: Blob[]
 }
 
@@ -51,7 +49,6 @@ export interface Bounds {
 export const TONES = {
   rose: { near: '#e0417f', far: '#f2a3c0' },
   teal: { near: '#1f7a8c', far: '#8dbfc9' },
-  still: { near: '#c6ccd3', far: '#dfe3e7' },
   // Lighter inks for overprinting two aligned figures: they multiply to a soft plum.
   roseInk: { near: '#f184ae', far: '#f9c3d8' },
   tealInk: { near: '#74bcc9', far: '#b9dde3' },
@@ -163,8 +160,8 @@ export function buildFigure(q: PoseRotations): Figure {
     gap: 1,
   }
   const parts: Part[] = [
-    { joint: 6, blobs: torso },
-    { joint: 15, blobs: [...bone(p[12], at(15, 0, 0.03, 0), [[0, 0.047], [1, 0.042]], () => 0, 10), skull] },
+    { blobs: torso },
+    { blobs: [...bone(p[12], at(15, 0, 0.03, 0), [[0, 0.047], [1, 0.042]], () => 0, 10), skull] },
   ]
 
   // Gaps fade out toward a shared joint, so limbs stay attached but read apart where they cross.
@@ -180,11 +177,10 @@ export function buildFigure(q: PoseRotations): Figure {
     const heel = at(7 + k, 0, -0.045, -0.026)
     const toe = at(7 + k, 0, -0.06, 0.168)
     parts.push(
-      { side: armSide.clone(), joint: 9, blobs: bone(nape, p[16 + k], [[0, 0.05], [1, 0.042]], () => 0, 14) },
-      { side: hipSide.clone(), joint: 1 + k, blobs: bone(hip, knee, THIGH, upperGap) },
+      { side: armSide.clone(), blobs: bone(nape, p[16 + k], [[0, 0.05], [1, 0.042]], () => 0, 14) },
+      { side: hipSide.clone(), blobs: bone(hip, knee, THIGH, upperGap) },
       {
         side: hipSide.clone(),
-        joint: 4 + k,
         blobs: [
           ...bone(knee, ankle, SHIN, lowerGap),
           ...bone(ankle, heel, [[0, 0.027], [1, 0.029]], full, 6),
@@ -192,10 +188,9 @@ export function buildFigure(q: PoseRotations): Figure {
           ...bone(heel, toe, [[0, 0.029], [0.7, 0.018], [1, 0.013]], full, 18),
         ],
       },
-      { side: armSide.clone(), joint: 16 + k, blobs: bone(shoulder, elbow, UPPER_ARM, upperGap) },
+      { side: armSide.clone(), blobs: bone(shoulder, elbow, UPPER_ARM, upperGap) },
       {
         side: armSide.clone(),
-        joint: 18 + k,
         blobs: [
           ...bone(elbow, wrist, FOREARM, lowerGap),
           ...bone(wrist, at(20 + k, s * 0.135, 0, 0), HAND, full, 12),
@@ -277,8 +272,6 @@ export interface PaintOptions {
   tones: Tones
   /** Width of the gap between overlapping limbs, in pixels. */
   gap: number
-  /** Movement energy per joint; tints still parts toward rose. */
-  heat?: readonly number[]
 }
 
 function trace(ctx: CanvasRenderingContext2D, blobs: readonly Blob[], o: PaintOptions, grow: number) {
@@ -319,11 +312,7 @@ export function paintFigure(ctx: CanvasRenderingContext2D, fig: Figure, o: Paint
   for (const { part } of ordered) {
     // Limbs on the far side fade as the figure turns to profile; face-on, everything matches.
     const far = part.side ? smooth(0.35, 0.85, -part.side.dot(toward)) : 0
-    let color = mix(o.tones.near, o.tones.far, far)
-    if (o.heat) {
-      const level = Math.sqrt(clamp(o.heat[part.joint] ?? 0))
-      color = mix(mix(TONES.still.near, TONES.still.far, far), color, level)
-    }
+    const color = mix(o.tones.near, o.tones.far, far)
     if (o.gap > 0.05) {
       ctx.globalCompositeOperation = 'destination-out'
       ctx.fillStyle = '#000'
