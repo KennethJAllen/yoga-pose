@@ -245,7 +245,6 @@ export function createTrace(
   pathContainer: HTMLElement,
   timelineContainer: HTMLElement,
   onSeek: (index: number) => void,
-  onPreview: (index: number | null) => void,
 ): FlowTrace {
   let frames: readonly FlowFrame[] = []
   let times: number[] = []
@@ -258,7 +257,6 @@ export function createTrace(
     className: string,
     label: string,
     drawFn: (svg: SVGSVGElement) => ChartPlot,
-    preview?: (index: number | null) => void,
   ) {
     const svg = addEl(container, 'svg', {
       class: className,
@@ -290,15 +288,11 @@ export function createTrace(
     svg.addEventListener('pointerdown', (e) => {
       if (!plot || e.button !== 0) return
       svg.setPointerCapture(e.pointerId)
-      preview?.(null)
       onSeek(plot.hit(e))
     })
     svg.addEventListener('pointermove', (e) => {
-      if (!plot) return
-      if (svg.hasPointerCapture(e.pointerId)) onSeek(plot.hit(e))
-      else if (e.pointerType === 'mouse') preview?.(plot.hit(e))
+      if (plot && svg.hasPointerCapture(e.pointerId)) onSeek(plot.hit(e))
     })
-    svg.addEventListener('pointerleave', () => preview?.(null))
     svg.addEventListener('keydown', (e) => {
       if (!plot) return
       const max = times.length - 1
@@ -325,7 +319,6 @@ export function createTrace(
     'yp-trace-timeline',
     'Moment in the flow',
     (svg) => drawTimeline(svg, frames, times),
-    onPreview,
   )
   const render = () => {
     path.render()

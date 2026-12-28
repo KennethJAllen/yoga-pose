@@ -54,19 +54,15 @@ export function createFlowsView(root: HTMLElement): FlowsView {
 
   const playButton = q<HTMLButtonElement>('.yp-play')
   const dancer = createViewer(q('.yp-viewer'), q<HTMLButtonElement>('.yp-link-btn'))
-  const trace = createTrace(q('.yp-path'), q('.yp-timeline'), seek, (index) => {
-    preview = index
-    display(index ?? current)
-  })
+  const trace = createTrace(q('.yp-path'), q('.yp-timeline'), seek)
 
   let flow = flows[0]
   let metric: FlowMetric = 'position'
   let active = false
   let stale = true
   let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
-  /** Playback position, in frames; hovering the timeline previews another. */
+  /** Playback position, in frames. */
   let current = 0
-  let preview: number | null = null
   let clock = 0
   let last: number | null = null
   let raf = 0
@@ -108,7 +104,7 @@ export function createFlowsView(root: HTMLElement): FlowsView {
   }
 
   function tick(now: number) {
-    if (preview === null && last !== null) {
+    if (last !== null) {
       clock = (clock + (now - last) / 1000) % duration()
       current = (clock / duration()) * (flow.frames.length - 1)
       display(current)
@@ -119,7 +115,6 @@ export function createFlowsView(root: HTMLElement): FlowsView {
 
   function seek(index: number) {
     playing = false
-    preview = null
     current = index
     clock = flow.frames[index].time
     display(current)
@@ -130,7 +125,6 @@ export function createFlowsView(root: HTMLElement): FlowsView {
     if (next === flow) return
     flow = next
     current = clock = 0
-    preview = null
     load()
   }
 
@@ -158,7 +152,6 @@ export function createFlowsView(root: HTMLElement): FlowsView {
     },
     setActive(next) {
       active = next
-      preview = null
       if (active && stale) load()
       schedule()
     },
