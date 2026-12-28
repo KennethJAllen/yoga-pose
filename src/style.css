@@ -10,12 +10,12 @@
   box-sizing: border-box;
 }
 :root {
-  --ink: #2b302d;
+  --ink: #223b36;
   --muted: #696c66;
   --line: #deded5;
   --rust: #b64e29;
-  --green: #226e65;
-  --page: #f6f5ef;
+  --green: #146e64;
+  --page: #f8f7f2;
   --paper: #fffefa;
 }
 body {
@@ -37,10 +37,9 @@ button,
 .bottom,
 .tabs,
 .mapfoot,
-.timeline,
 #legend,
 #legend span,
-.selects label,
+.choice,
 .share {
   display: flex;
   align-items: center;
@@ -49,7 +48,7 @@ header {
   gap: 22px;
   border-bottom: 1px solid var(--line);
   padding: 0 3.2vw;
-  height: 78px;
+  height: 68px;
 }
 .brand {
   font: 500 29px Book;
@@ -61,11 +60,6 @@ header {
   width: 39px;
   color: var(--rust);
   margin-top: -6px;
-}
-.tagline {
-  border-left: 1px solid #d4d4ca;
-  padding-left: 22px;
-  color: var(--muted);
 }
 .nav {
   margin-left: auto;
@@ -220,6 +214,10 @@ p,
   color: #555954;
   font-size: 12px;
 }
+#legend button {
+  padding: 0;
+  font-size: inherit;
+}
 #legend span,
 .share {
   gap: 7px;
@@ -252,7 +250,7 @@ b {
   background: var(--rust);
 }
 .tabs button + button[aria-pressed='true'],
-.selects label:last-child b {
+.choice:last-child b {
   background: var(--green);
 }
 .stage {
@@ -295,15 +293,6 @@ h1 {
 #model canvas:active {
   cursor: grabbing;
 }
-.tools {
-  position: absolute;
-  right: 0;
-  top: 18%;
-  display: grid;
-  border: 1px solid var(--line);
-  border-radius: 19px;
-  background: #fffefaac;
-}
 .tools button {
   width: 36px;
   height: 36px;
@@ -325,7 +314,19 @@ h1 {
 .selects {
   gap: 10px;
 }
-.selects label {
+.choice button {
+  padding: 0;
+}
+.choice button:hover b {
+  outline: 2px solid var(--line);
+}
+.choice:has([aria-pressed='true']) {
+  border-color: var(--rust);
+}
+.choice:last-child:has([aria-pressed='true']) {
+  border-color: var(--green);
+}
+.choice {
   width: calc(50% - 22px);
   gap: 8px;
   border: 1px solid var(--line);
@@ -354,21 +355,6 @@ b {
   font-weight: 650;
   font-size: 12px;
 }
-.timeline {
-  gap: 16px;
-  margin-top: 15px;
-}
-#play {
-  border-radius: 50%;
-  color: white;
-  background: var(--ink);
-  width: 38px;
-  height: 38px;
-  flex: none;
-}
-#play:hover {
-  background: var(--rust);
-}
 output,
 .share span:last-child,
 table {
@@ -378,9 +364,6 @@ output {
   font-size: 13px;
   text-align: right;
   font-weight: 550;
-}
-#progress {
-  width: 42px;
 }
 input[type='range'] {
   appearance: none;
@@ -497,7 +480,8 @@ th:first-child {
     max-height: none;
   }
   .stage,
-  .map {
+  .map,
+  #flows {
     height: 650px;
   }
   .compare {
@@ -539,7 +523,6 @@ th:first-child {
   .nav {
     gap: 12px;
   }
-  .tagline,
   #import svg {
     display: none;
   }
@@ -557,7 +540,8 @@ th:first-child {
     order: -1;
     height: clamp(550px, 79dvh, 715px);
   }
-  .map {
+  .map,
+  #flows {
     height: 560px;
   }
   .compare {
@@ -577,7 +561,7 @@ th:first-child {
   .selects {
     gap: 6px;
   }
-  .selects label {
+  .choice {
     padding: 8px;
     width: calc(50% - 16px);
     gap: 3px;
@@ -585,21 +569,271 @@ th:first-child {
   select {
     font-size: 13px;
   }
-  .timeline {
-    margin-top: 9px;
-  }
   .stagefoot {
     margin-bottom: 10px;
   }
 }
-.cursor {
-  position: absolute;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  border: 2px solid white;
+[hidden] {
+  display: none !important;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  color: inherit;
+}
+.modes button {
+  width: auto;
+  padding: 8px 16px;
+}
+.tabs.modes button[aria-pressed='true'] {
   background: var(--ink);
-  box-shadow: 0 0 0 1px var(--ink);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+}
+.grouping,
+.clip {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 10px;
+  gap: 10px;
+  margin-top: 10px;
+}
+.grouping {
+  font-size: 12px;
+  color: var(--muted);
+  padding-block: 9px;
+}
+.grouping select {
+  color: var(--ink);
+  font-size: 13px;
+}
+.clip {
+  font-variant-numeric: tabular-nums;
+}
+.clip + .clip b,
+#steps .selects button:last-child b {
+  background: var(--green);
+}
+.clip button,
+#save {
+  color: var(--rust);
+}
+#draft {
+  margin-bottom: 12px;
+}
+#save {
+  background: var(--ink);
+  border-radius: 12px;
+  padding: 9px 14px;
+  color: white;
+}
+#steps .selects button {
+  justify-content: flex-start;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  width: 49%;
+  padding: 9px;
+}
+#steps .selects button[aria-pressed='true'] {
+  border-color: var(--rust);
+  background: #fbefe6;
+}
+#steps .selects button:last-child[aria-pressed='true'] {
+  border-color: var(--green);
+  background: #e8f2ef;
+}
+#steps .selects span,
+.match span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.paging {
+  margin-top: 10px;
+}
+.summary {
+  margin: 18px 0;
+}
+.summary span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.summary strong {
+  display: block;
+  font: 500 27px Book;
+  letter-spacing: -1px;
+  margin-top: 7px;
+}
+#peak {
+  display: block;
+  padding: 0;
+  text-align: right;
+  color: var(--rust);
+}
+#peak span {
+  color: inherit;
+}
+.match {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px;
+  gap: 8px;
+  font-size: 13px;
+  text-align: left;
+  padding: 12px 8px;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.headings {
+  font-size: 12px;
+  color: var(--muted);
+  padding-block: 8px;
+}
+.headings span:first-child {
+  color: var(--rust);
+}
+.headings span:nth-child(2) {
+  color: var(--green);
+}
+.match span:last-child {
+  text-align: right;
+}
+button.match span:last-child {
+  background: linear-gradient(to left, #c2603b40 var(--amount), transparent var(--amount));
+  border-radius: 4px;
+  padding: 3px 5px;
+}
+#flows {
+  min-height: 0;
+}
+#matches {
+  overflow-y: auto;
+  flex: 1;
+  position: relative;
+}
+.match[aria-current] {
+  background: #efeee6;
+  box-shadow: inset 3px 0 var(--green);
+}
+.match:focus-visible {
+  outline-offset: -2px;
+}
+#alignment {
+  margin-top: 14px;
+  line-height: 1.5;
+}
+@media (max-width: 730px) {
+  header {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 10px;
+    gap: 8px;
+  }
+  .modes {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .modes button {
+    flex: 1;
+  }
+  #steps .selects button {
+    padding: 8px 5px;
+    gap: 4px;
+  }
+}
+@media (max-width: 900px) {
+  .modes button {
+    padding: 8px 10px;
+  }
+  .brand {
+    font-size: 23px;
+  }
+  header {
+    gap: 10px;
+  }
+}
+@media (max-width: 760px) {
+  header {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: 9px;
+    gap: 8px;
+  }
+  .modes {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .modes button {
+    flex: 1;
+  }
+  .nav {
+    gap: 10px;
+  }
+  #import svg {
+    display: none;
+  }
+  #import,
+  #info {
+    font-size: 12px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+}
+@media (max-width: 425px) {
+  .brand {
+    font-size: 19px;
+    letter-spacing: -0.8px;
+  }
+  .brand svg {
+    width: 24px;
+  }
+  #info svg {
+    display: none;
+  }
+}
+.view-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin-top: 5px;
+}
+.tools {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+}
+.tools button {
+  width: 32px;
+  height: 30px;
+}
+.view-controls:has(+ .paired):before,
+.view-controls:has(+ .paired):after {
+  position: absolute;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  background: var(--rust);
+  color: white;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 650;
+}
+.view-controls:has(+ .paired):before {
+  content: 'A';
+  left: calc(25% - 11px);
+}
+.view-controls:has(+ .paired):after {
+  content: 'B';
+  left: calc(75% - 11px);
+  background: var(--green);
+}
+@media (max-width: 730px) {
+  #lab #model {
+    min-height: 194px;
+  }
 }

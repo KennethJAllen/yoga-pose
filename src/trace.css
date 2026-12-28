@@ -1,0 +1,69 @@
+.trace-path,
+.trace-heat {
+  display: block;
+  width: 100%;
+  font:
+    550 12px DM,
+    sans-serif;
+  fill: #39514b;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.trace-path:focus-visible,
+.trace-heat:focus-visible {
+  outline: 2px solid #146e64;
+  outline-offset: 2px;
+}
+.trace-path {
+  height: 100%;
+  background: radial-gradient(circle, #c9d1c8 0.8px, transparent 1px) center / 19px 19px;
+  text-anchor: middle;
+}
+.trace-path text,
+.trace-heat text {
+  dominant-baseline: middle;
+}
+.trace-path text {
+  cursor: pointer;
+  fill: #223b36;
+  font-weight: 600;
+  stroke: #fbfbf6;
+  stroke-width: 4px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+.trace-future,
+.trace-past {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.5px;
+}
+.trace-future {
+  stroke: #93bfb5;
+}
+.trace-past {
+  stroke: #146e64;
+}
+.trace-stop {
+  fill: #fffefa;
+  stroke: #146e64;
+  stroke-width: 2.3px;
+}
+.trace-cursor {
+  pointer-events: none;
+  color: #d85c31;
+  fill: currentColor;
+}
+.trace-heat {
+  height: 147px;
+  font-variant-numeric: tabular-nums;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.trace-heat text[text-anchor] {
+  font-size: 11px;
+  fill: #65716c;
+  font-weight: 450;
+}

@@ -208,24 +208,72 @@ export function imported(data) {
     data.poses.length > 48
   )
     throw Error('Choose a yoga-pose-v1 file with 1–48 poses.')
-  return data.poses.map(({ name, rotations }, i) => {
+  return data.poses.map(({ name, rotations }, i) => ({
+    name: clipName(name, i),
+    family: 'MOYO',
+    q: decode(rotations, data.up),
+  }))
+}
+
+function clipName(name, i) {
+  if (typeof name !== 'string' || !name.trim()) throw Error('Missing clip name.')
+  return 'MOYO ' + (i + 1) + ' · ' + name.slice(0, 60)
+}
+
+function decode(rotations, up) {
+  if (!Array.isArray(rotations) || rotations.length !== names.length || !['y', 'z'].includes(up))
+    throw Error('Expected 22 joint rotations and a vertical axis.')
+  const q = rotations.map((row) => {
+    if (!Array.isArray(row) || row.length !== 3 || !row.every(Number.isFinite))
+      throw Error('Invalid axis-angle vector.')
+    const v = new Vector3(...row),
+      angle = v.length()
+    if (!Number.isFinite(angle)) throw Error('Invalid rotation.')
+    return new Quaternion().setFromAxisAngle(v.normalize(), angle)
+  })
+  if (up === 'z')
+    q[0].premultiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2))
+  return q
+}
+
+export function importedSequences(data) {
+  if (
+    data?.format !== 'yoga-sequence-v1' ||
+    !Array.isArray(data.sequences) ||
+    !data.sequences.length ||
+    data.sequences.length > 12
+  )
+    throw Error('Expected 1–12 sequences.')
+  return data.sequences.map(({ name, indices, rotations }, i) => {
     if (
-      typeof name !== 'string' ||
-      !name.trim() ||
       !Array.isArray(rotations) ||
-      rotations.length !== names.length
+      rotations.length < 2 ||
+      rotations.length > 180 ||
+      !Array.isArray(indices) ||
+      indices.length !== rotations.length ||
+      indices.some((x, j) => !Number.isSafeInteger(x) || x < 0 || (j && x <= indices[j - 1]))
     )
-      throw Error('Expected a name and 22 joint rotations.')
-    const q = rotations.map((row) => {
-      if (!Array.isArray(row) || row.length !== 3 || !row.every(Number.isFinite))
-        throw Error('Invalid axis-angle vector.')
-      const v = new Vector3(...row),
-        angle = v.length()
-      if (!Number.isFinite(angle)) throw Error('Invalid rotation.')
-      return new Quaternion().setFromAxisAngle(v.normalize(), angle)
+      throw Error('Invalid sequence frames.')
+    return {
+      name: clipName(name, i),
+      frames: rotations.map((frame, j) => ({
+        name: 'Frame ' + indices[j],
+        family: 'MOYO',
+        q: decode(frame, data.up),
+      })),
+    }
+  })
+}
+
+// Use a similar number of landmarks from each clip, so long recordings
+// don't dominate the covariance. Keep the atlas independent of the DTW path.
+export function landmarks(clips) {
+  const limit = Math.floor(48 / clips.length)
+  return clips.flatMap(({ frames }, i) => {
+    const count = Math.min(limit, frames.length)
+    return Array.from({ length: count }, (_, j) => {
+      const frame = frames[Math.round((j * (frames.length - 1)) / (count - 1))]
+      return { ...frame, name: 'Clip ' + (i + 1) + ' · ' + frame.name }
     })
-    if (data.up === 'z')
-      q[0].premultiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2))
-    return { name: 'MOYO ' + (i + 1) + ' · ' + name.slice(0, 60), family: 'MOYO', q }
   })
 }

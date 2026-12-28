@@ -1,0 +1,109 @@
+#title.paired {
+  font-size: clamp(22px, 2.1vw, 35px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  letter-spacing: -0.75px;
+}
+#title.paired span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  padding-bottom: 0.1em;
+}
+#pair-toggle {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 8px 14px;
+}
+#pair-toggle[aria-pressed='true'] {
+  background: #e8f2ef;
+  border-color: #bed4ce;
+  color: var(--green);
+}
+#metric-help {
+  margin-top: 9px;
+  line-height: 1.4;
+}
+#nearest {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#nearest p {
+  grid-column: 1/-1;
+  font-size: 12px;
+  text-align: center;
+}
+#nearest button {
+  display: block;
+  padding: 8px 4px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+#nearest span {
+  display: block;
+  font-size: 13px;
+  font-weight: 580;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin-bottom: 3px;
+}
+#nearest button:hover,
+#nearest button[aria-pressed='true'] {
+  background: var(--paper);
+  border-color: var(--green);
+}
+#flows .match {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 70px;
+}
+#lab .stagefoot {
+  gap: 6px;
+}
+#lab #model {
+  min-height: 245px;
+}
+@media (max-width: 1060px) and (min-width: 731px) {
+  #lab .compare > :not(.adjust, #weights) {
+    grid-column: 1;
+  }
+  #lab #weights {
+    grid-row: 2/7;
+  }
+}
+@media (max-width: 1200px) {
+  #lab #pair-toggle,
+  #lab #heat {
+    padding: 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  #lab .stagefoot span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 400px) {
+  #lab .stagefoot svg {
+    display: none;
+  }
+}
+.replay {
+  gap: 12px;
+  margin-top: 12px;
+  --color: var(--green);
+}
+#replay {
+  min-width: 84px;
+  border-radius: 20px;
+  color: white;
+  background: var(--green);
+}
+#replay:hover {
+  background: var(--ink);
+}

@@ -1,0 +1,378 @@
+#story {
+  width: min(1100px, 92%);
+  margin: clamp(24px, 4vh, 54px) auto 32px;
+  color: #223b36;
+}
+#story p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #53635d;
+}
+#story h1 {
+  font-size: clamp(34px, 4.2vw, 60px);
+  letter-spacing: -0.045em;
+  white-space: normal;
+  overflow: visible;
+}
+#story h1 i {
+  font-style: normal;
+  color: var(--green);
+}
+.intro {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+#story .intro p {
+  font-size: 16px;
+  margin-top: 6px;
+}
+.story-pick {
+  border-radius: 10px;
+  border: 1px solid #d6dbd3;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #5a6a62;
+  font-size: 12px;
+}
+.story-pick select {
+  width: auto;
+  color: var(--ink);
+  padding-right: 4px;
+}
+.duet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
+}
+.duet section {
+  display: grid;
+  grid-template-rows: 40px 1fr 35px;
+  min-width: 0;
+}
+.performance {
+  padding-right: 26px;
+}
+.trajectory {
+  padding-left: 26px;
+  border-left: 1px solid var(--line);
+}
+.story-label > span {
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.17em;
+  color: var(--green);
+}
+.story-label .story-pick {
+  border: none;
+  padding: 4px 0;
+}
+#movement-heat {
+  font-size: 13px;
+}
+#dancer,
+#path {
+  position: relative;
+  min-height: clamp(250px, 32vh, 365px);
+}
+#dancer canvas,
+#path svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+#dancer canvas {
+  cursor: grab;
+  touch-action: none;
+}
+#dancer canvas:active {
+  cursor: grabbing;
+}
+.view-hint,
+.view-hint button,
+#story #lens {
+  font-size: 13px;
+  color: #596b61;
+}
+.view-hint span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.view-hint svg {
+  width: 16px;
+  height: 16px;
+}
+.view-hint button:hover {
+  color: var(--rust);
+}
+#story #lens {
+  align-self: center;
+  line-height: 1.35;
+}
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0 19px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+#play {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--green);
+  color: white;
+  flex-shrink: 0;
+}
+#play:hover {
+  background: #12534c;
+}
+#play svg {
+  width: 21px;
+  height: 21px;
+}
+#elapsed {
+  min-width: 38px;
+}
+#timeline {
+  --color: #d85c31;
+}
+#speed {
+  width: auto;
+  font-size: 13px;
+}
+.heat-panel {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px 24px;
+  background: var(--paper);
+}
+#spectrum {
+  margin-top: 8px;
+}
+#story .heat-panel p {
+  font-size: 13px;
+}
+.scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #52665e;
+}
+.scale span {
+  width: 84px;
+  height: 9px;
+  background: linear-gradient(to right, #edf0e9, #07594f);
+  border-radius: 2px;
+}
+.insight,
+.numbers {
+  display: flex;
+  align-items: center;
+  gap: 42px;
+  justify-content: space-between;
+}
+.insight {
+  padding: 28px 0;
+}
+.insight p {
+  max-width: 590px;
+  margin-top: 5px;
+}
+.numbers {
+  flex: none;
+  font-size: 13px;
+  color: #52665e;
+  margin-right: 16px;
+}
+.numbers strong {
+  display: block;
+  font: 480 35px Book;
+  letter-spacing: -1px;
+  margin-top: 8px;
+  color: var(--green);
+}
+#story details,
+#story footer {
+  border-top: 1px solid var(--line);
+  padding: 17px 0;
+}
+#story summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#story details p {
+  margin: 14px 0;
+  max-width: 80ch;
+}
+#story footer {
+  font-size: 12px;
+  color: #59675e;
+  line-height: 1.8;
+}
+#story a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+@media (max-width: 900px) {
+  .intro {
+    flex-wrap: wrap;
+  }
+  .intro .story-pick {
+    padding: 5px 8px;
+  }
+  .insight {
+    gap: 20px;
+  }
+  .numbers {
+    gap: 14px;
+    margin-right: 0;
+  }
+  .numbers strong {
+    font-size: 28px;
+  }
+  .performance {
+    padding-right: 16px;
+  }
+  .trajectory {
+    padding-left: 16px;
+  }
+  .duet section {
+    grid-template-rows: 40px 1fr 48px;
+  }
+}
+@media (max-width: 730px) {
+  #story {
+    margin-top: 22px;
+  }
+  .intro {
+    margin-bottom: 12px;
+    gap: 10px;
+  }
+  #story .intro p {
+    font-size: 14px;
+  }
+  .duet {
+    display: block;
+    padding: 5px 0;
+  }
+  .duet section {
+    grid-template-rows: 34px 1fr auto;
+    padding: 0 0 6px;
+  }
+  .duet .trajectory {
+    border: none;
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+  }
+  #dancer,
+  #path {
+    min-height: clamp(175px, 25svh, 235px);
+  }
+  #story #lens {
+    margin: 6px 0;
+  }
+  .heat-panel {
+    padding: 12px;
+  }
+  .heat-panel .row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .transport {
+    gap: 9px;
+    margin: 10px 0 14px;
+  }
+  #play {
+    width: 34px;
+    height: 34px;
+  }
+  .insight {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 20px 0;
+  }
+  .numbers {
+    gap: 30px;
+  }
+}
+.bend-demo {
+  display: grid;
+  grid-template-columns: 1fr 165px 320px;
+  align-items: center;
+  gap: 12px 30px;
+  background: #eaf0eb;
+  padding: 24px 30px;
+  border-radius: 16px;
+  margin-bottom: 24px;
+}
+.bend-demo h2 {
+  margin-bottom: 7px;
+}
+.bend-demo label {
+  margin-top: 16px;
+  font-weight: 600;
+}
+.bend-demo input {
+  --color: #146e64;
+}
+.bend-demo svg {
+  width: 100%;
+  max-width: 150px;
+}
+.bend-demo circle {
+  fill: #fffefa;
+  stroke: #146e64;
+  stroke-width: 1.6px;
+}
+.bend-demo > p {
+  grid-column: 1/-1;
+}
+@media (max-width: 950px) {
+  .bend-demo {
+    grid-template-columns: 1fr 145px 150px;
+    gap: 16px;
+  }
+  .bend-demo .numbers {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 730px) {
+  .bend-demo {
+    padding: 18px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .bend-demo > div:first-child {
+    grid-column: 1/-1;
+  }
+  .bend-demo .numbers {
+    gap: 12px;
+  }
+  #story {
+    margin-top: 14px;
+  }
+  #story h1 {
+    font-size: clamp(26px, 7.4vw, 34px);
+  }
+  .intro .story-pick {
+    padding: 0;
+    border: 0;
+  }
+  #dancer,
+  #path {
+    min-height: clamp(155px, 21svh, 216px);
+  }
+}

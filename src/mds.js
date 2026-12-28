@@ -1,4 +1,5 @@
-import { distance2 } from './rig.js'
+import { distance2, region } from './rig.js'
+import { distance2 as bodyDistance2, features } from './geometry.js'
 
 // Symmetric Jacobi sweeps. Columns of V accumulate the plane rotations.
 // We need the two largest positive eigenvalues, not largest absolute values.
@@ -41,16 +42,57 @@ function eigenpairs(a) {
 }
 
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length
-export function embed(anchors, weights, previous) {
-  const distances = (q) => anchors.map((a) => distance2(q, a.q, weights))
+// Squared Euclidean distance between flattened rotation matrices. Classical
+// scaling of these distances gives PCA scores without building 189 columns.
+function matrixDistance2(a, b, weights) {
+  let sum = 0
+  for (let i = 1; i < a.length; i++)
+    sum += 8 * weights[region[i]] * Math.max(0, 1 - a[i].dot(b[i]) ** 2)
+  return sum
+}
+
+function distanceRows(anchors, weights, pca, metric) {
+  // Historical analyses use local rotations when no body metric is specified.
+  if (!metric) {
+    const measure = pca ? matrixDistance2 : distance2
+    return (q) => anchors.map((a) => measure(q, a.q, weights))
+  }
+  if (!pca) return (q) => anchors.map((a) => bodyDistance2(q, a.q, weights, metric))
+
+  // Fit PCA to Euclidean features. In orientation mode these use chordal
+  // distances, while MDS and the displayed comparisons use rotation angles.
+  const reference = anchors.map((a) => features(a.q, weights, metric))
+  return (q) => {
+    const point = features(q, weights, metric)
+    return reference.map((other) => {
+      let sum = 0
+      for (let i = 0; i < point.length; i++) sum += (point[i] - other[i]) ** 2
+      return sum
+    })
+  }
+}
+
+export function embed(anchors, weights, previous, pca = false, metric) {
+  const distances = distanceRows(anchors, weights, pca, metric)
   const d = anchors.map((a) => distances(a.q))
   const means = d.map(mean),
     grand = mean(means)
   const center = (row, m) => row.map((x, i) => (means[i] + m - grand - x) / 2)
   const gram = d.map((row, i) => center(row, means[i]))
-  const axes = eigenpairs(gram).slice(0, 2)
+  const spectrum = eigenpairs(gram)
+  let dimensions = 2
+  if (pca) {
+    const target = 0.9 * spectrum.reduce((s, x) => s + Math.max(0, x.value), 0)
+    let variance = spectrum[0].value + spectrum[1].value
+    while (dimensions < spectrum.length && variance < target)
+      variance += spectrum[dimensions++].value
+  }
+  const axes = spectrum.slice(0, dimensions)
   for (const [axis, { vector }] of axes.entries()) {
-    const alignment = previous ? vector.reduce((s, v, i) => s + v * previous[i][axis], 0) : vector[0]
+    const alignment =
+      previous && axis < previous[0].length
+        ? vector.reduce((s, v, i) => s + v * previous[i][axis], 0)
+        : vector[0]
     if (alignment < 0) for (let i = 0; i < vector.length; i++) vector[i] *= -1
   }
   const points = anchors.map((_, i) =>

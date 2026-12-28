@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Yoga Pose · The geometry of yoga</title>
+    <title>The Geometry of Yoga</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -14,85 +14,295 @@
             <path d="M24 41 Q6 25 24 5 Q42 25 24 41Z" />
             <path d="M24 41 Q5 40 5 16 Q25 19 24 41Z M24 41 Q43 40 43 16 Q23 19 24 41Z" />
           </g></svg
-        >Yoga Pose
+        >The Geometry of Yoga
       </div>
-      <span class="tagline">The geometry of yoga</span>
+      <nav class="tabs modes" aria-label="Explore">
+        <button id="explore" aria-pressed="true">Flow</button>
+        <button id="poses" aria-pressed="false">Poses</button>
+        <button id="sequences" aria-pressed="false">Sequences</button>
+      </nav>
       <div class="nav">
         <button id="import"><i data-icon="upload"></i> Import MOYO</button>
         <input id="file" type="file" accept=".json" hidden />
         <button id="info"><i data-icon="info"></i> Guide</button>
       </div>
     </header>
-    <main>
-      <section class="map panel">
-        <div class="row">
-          <h2>Pose space</h2>
-          <button id="dots" aria-pressed="true">Variations <span class="switch"></span></button>
+    <section id="story" aria-labelledby="question">
+      <div class="intro">
+        <div>
+          <h1 id="question">What shape is a <i>Sun Salutation?</i></h1>
+          <p>Each pose is a point. Follow the dot or drag along the curve to explore the flow.</p>
         </div>
-        <p id="count"></p>
-        <div id="plot">
-          <canvas></canvas>
-          <div id="tooltip" hidden></div>
-        </div>
-        <div id="legend"></div>
-        <div class="mapfoot">
-          <span>Assign selection to</span>
-          <div class="tabs"><button data-slot="0">A</button><button data-slot="1">B</button></div>
-        </div>
-      </section>
-      <section class="stage">
-        <div class="heading">
-          <div class="eyebrow" id="family"></div>
-          <h1 id="title"></h1>
-        </div>
-        <div id="model"></div>
-        <div class="tools">
-          <button aria-label="Zoom in" id="plus"><i data-icon="plus"></i></button>
-          <button aria-label="Zoom out" id="minus"><i data-icon="minus"></i></button>
-          <button aria-label="Reset camera" id="reset"><i data-icon="reset"></i></button>
-        </div>
-        <div class="stagefoot">
-          <span><i data-icon="rotate"></i> Drag to rotate</span>
-          <button id="heat" aria-pressed="false"><i data-icon="heat"></i> Joint heat</button>
-        </div>
-        <div class="player">
-          <div class="row selects">
-            <label
-              ><b>A</b
-              ><select id="a" aria-label="Pose A"></select
-            ></label>
-            <button id="swap" aria-label="Swap poses"><i data-icon="swap"></i></button>
-            <label
-              ><b>B</b
-              ><select id="b" aria-label="Pose B"></select
-            ></label>
+        <label class="story-pick"
+          >Recording
+          <select id="take" aria-label="Sun Salutation recording"></select>
+        </label>
+      </div>
+      <div class="duet">
+        <section class="performance" aria-label="Recorded movement">
+          <div class="row story-label">
+            <span>On the mat</span>
+            <button id="movement-heat" aria-pressed="false">
+              Highlight movement <span class="switch"></span>
+            </button>
           </div>
-          <div class="timeline">
-            <button id="play" aria-label="Play transition"><i data-icon="play"></i></button>
-            <input type="range" id="time" aria-label="Geodesic position" min="0" max="1000" value="0" />
-            <output for="time" id="progress"></output>
+          <div id="dancer"></div>
+          <div class="row view-hint">
+            <span><i data-icon="rotate"></i> Drag to rotate</span>
+            <button id="camera-reset"><i data-icon="reset"></i> Reset view</button>
           </div>
-        </div>
-      </section>
-      <section class="panel compare">
+        </section>
+        <section class="trajectory" aria-label="Flow in pose space">
+          <div class="row story-label">
+            <span>In pose space</span>
+            <label class="story-pick"
+              >Measure
+              <select aria-label="How to measure movement" id="measure">
+                <option value="position">Position</option>
+                <option value="orientation">Orientation</option>
+                <option value="bend">Bend &amp; twist</option>
+              </select>
+            </label>
+          </div>
+          <div id="path"></div>
+          <p id="lens"></p>
+        </section>
+      </div>
+      <div class="transport">
+        <button id="play" aria-label="Play">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7 4L20 12L7 20Z" />
+          </svg>
+        </button>
+        <output id="elapsed" for="timeline"></output>
+        <input type="range" id="timeline" aria-label="Moment in the flow" min="0" value="0" />
+        <span id="duration"></span>
+        <select id="speed" aria-label="Playback speed">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
+      </div>
+      <section class="heat-panel">
         <div class="row">
-          <h2>Pose distance</h2>
-          <button id="detail" aria-label="Show per-joint contributions">
-            <i data-icon="expand"></i>
-          </button>
+          <h2>Which parts move most?</h2>
+          <div class="scale">Slower <span></span> Faster</div>
         </div>
-        <div class="metric"><strong id="distance"></strong> rad</div>
-        <div id="bars"></div>
-        <div id="shares"></div>
-        <div class="row adjust">
-          <h2>Joint weights</h2>
-          <button id="restore"><i data-icon="reset"></i> Reset</button>
-        </div>
-        <div id="weights"></div>
+        <div id="spectrum"></div>
+        <p>
+          Explore the bands to see the movement at that moment. Darker shades mean faster change in
+          this flow.
+        </p>
       </section>
-    </main>
-    <div class="bottom">
-      <span>Classical MDS · 2D projection</span><span>Product of 21 rotation spaces · SO(3)²¹</span>
+      <section class="insight">
+        <div>
+          <h2>A long way back to the start</h2>
+          <p id="finding"></p>
+        </div>
+        <div class="numbers">
+          <div>Path length<strong id="length"></strong></div>
+          <div>Start to finish<strong id="gap"></strong></div>
+        </div>
+      </section>
+      <section class="bend-demo">
+        <div>
+          <h2>One bend, many joints</h2>
+          <p>
+            Imagine a one-meter strip bending through 90°. Divide it into equal pieces. Each piece
+            turns less as you add more divisions. Should the bend itself count for less?
+          </p>
+          <label for="pieces" class="row"
+            >Pieces <output id="piece-count" for="pieces"></output
+          ></label>
+          <input type="range" id="pieces" min="1" max="24" value="3" />
+        </div>
+        <svg viewBox="0 0 144 144" role="img" aria-label="Quarter circle divided into equal arcs">
+          <path d="M16 128H128V16" fill="none" stroke="#99b1a9" stroke-dasharray="3 4" />
+          <path
+            d="M16 128A112 112 0 0 1 128 16"
+            stroke="#146e64"
+            stroke-width="7"
+            fill="none"
+            stroke-linecap="round"
+          />
+          <g id="joints"></g>
+          <text x="77" y="103" fill="#41615b" font-size="22">90°</text>
+        </svg>
+        <div class="numbers">
+          <div>Angle per piece<strong id="per-piece"></strong></div>
+          <div>Bend per meter<strong id="per-meter"></strong></div>
+        </div>
+        <p>
+          Our bend measure divides each turn by the length over which it happens. That keeps a
+          uniform bend consistent as the model gets more detailed.
+        </p>
+      </section>
+      <details>
+        <summary>How does a moving body become a curve?</summary>
+        <p>
+          Imagine dots running along the arms, legs, spine and head. Choose Position to compare
+          where those dots are relative to the hips. Choose Orientation to compare the way each
+          segment points and twists in space. Bend &amp; twist looks at local changes relative to
+          the neighboring segment, scaled by length.
+        </p>
+        <p>
+          Each instant gives a long list of measurements. Principal component analysis (PCA) finds
+          two directions that capture much of the variation. Drawing those two coordinates over time
+          gives the path above. Change the measurement and the map changes too. A crossing on this
+          flat map can hide differences elsewhere.
+        </p>
+        <p>
+          Path length adds up the distances between successive samples in the full model. The gap
+          compares only the first and last samples. Doubling playback speed leaves both unchanged.
+          Position uses meters on the model, orientation uses radians, and bend uses radians per
+          meter. Color shows changes in the recording at its original speed.
+        </p>
+        <p>
+          The six excerpts come from three recordings of one person. The figure uses a simplified
+          skeleton and follows sampled rotations. The view centers the body automatically. Hand and
+          foot contact can differ from the original performance. Pose labels and repetition
+          boundaries are approximate.
+        </p>
+      </details>
+      <footer>
+        Motion from the
+        <a href="https://mocap.cs.cmu.edu/">CMU Graphics Lab Motion Capture Database</a> · Subject
+        144, takes 30–32 · NSF EIA-0196217 ·
+        <a href="https://github.com/una-dinosauria/cmu-mocap">BVH conversion by Bruce Hahne</a>
+      </footer>
+    </section>
+    <div id="lab" hidden>
+      <main>
+        <section class="map panel">
+          <div class="row">
+            <h2>Pose space</h2>
+            <button id="dots" aria-pressed="true">Variations <span class="switch"></span></button>
+          </div>
+          <p id="count"></p>
+          <label class="grouping"
+            >Map
+            <select id="grouping" aria-label="Pose map">
+              <option value="family">MDS · Pose families</option>
+              <option value="cluster">PCA · Learned groups</option>
+              <option value="stills" hidden disabled>PCA · Imported poses only</option>
+              <option value="frames" hidden disabled>PCA · Recording samples only</option>
+            </select>
+          </label>
+          <div id="plot">
+            <canvas></canvas>
+            <div id="tooltip" hidden></div>
+          </div>
+          <div id="legend"></div>
+          <div class="mapfoot">
+            <span>Assign selection to</span>
+            <div class="tabs"><button data-slot="0">A</button><button data-slot="1">B</button></div>
+          </div>
+        </section>
+        <section id="flows" class="panel" hidden>
+          <div class="row">
+            <h2>Sequences</h2>
+            <button id="timing" aria-pressed="true">
+              Flexible pace <span class="switch"></span>
+            </button>
+          </div>
+          <div class="clip">
+            <b>A</b
+            ><select aria-label="Sequence A"></select
+            ><button>Edit</button>
+          </div>
+          <div class="clip">
+            <b>B</b
+            ><select aria-label="Sequence B"></select
+            ><button>Edit</button>
+          </div>
+          <div class="row summary">
+            <div><span>RMS gap</span><strong id="rms"></strong></div>
+            <button id="peak"><span>Largest gap ↗</span><strong></strong></button>
+          </div>
+          <div class="match headings">
+            <span>Sequence A</span><span>Sequence B</span><span id="gap-unit">Gap (rad)</span>
+          </div>
+          <div id="matches" aria-label="Aligned pairs"></div>
+          <p id="alignment"></p>
+        </section>
+        <section class="stage">
+          <div class="heading">
+            <div class="eyebrow" id="family"></div>
+            <h1 id="title"></h1>
+          </div>
+
+          <div class="view-controls">
+            <div class="tools">
+              <button aria-label="Zoom in" id="plus"><i data-icon="plus"></i></button>
+              <button aria-label="Zoom out" id="minus"><i data-icon="minus"></i></button>
+              <button aria-label="Reset camera" id="reset"><i data-icon="reset"></i></button>
+            </div>
+          </div>
+          <div id="model"></div>
+          <div class="stagefoot">
+            <span><i data-icon="rotate"></i> Drag to rotate</span>
+            <button id="pair-toggle" aria-pressed="true">Side by side</button>
+            <button id="heat" aria-pressed="false"><i data-icon="heat"></i> Body heat</button>
+          </div>
+          <div class="player">
+            <div class="row selects" id="pose-selects">
+              <div class="choice">
+                <button data-slot="0" aria-label="Show pose A"><b>A</b></button>
+                <select id="a" aria-label="Pose A"></select>
+              </div>
+              <button id="swap" aria-label="Swap poses"><i data-icon="swap"></i></button>
+              <div class="choice">
+                <button data-slot="1" aria-label="Show pose B"><b>B</b></button>
+                <select id="b" aria-label="Pose B"></select>
+              </div>
+            </div>
+            <div id="steps" hidden>
+              <div class="row selects">
+                <button><b>A</b><span></span></button>
+                <button><b>B</b><span></span></button>
+              </div>
+              <div class="row replay">
+                <button id="replay">Play pairs</button>
+                <input id="pair-step" aria-label="Aligned pair" type="range" min="0" value="0" />
+              </div>
+              <div class="row paging">
+                <button id="prev">← Previous</button>
+                <output id="progress"></output>
+                <button id="next">Next →</button>
+              </div>
+            </div>
+          </div>
+          <div id="nearest"></div>
+        </section>
+        <section class="panel compare">
+          <div class="row">
+            <h2>Pose distance</h2>
+            <button id="detail" aria-label="Show distance contributions">
+              <i data-icon="expand"></i>
+            </button>
+          </div>
+          <label class="grouping"
+            >Measure<select id="metric" aria-label="Pose distance metric">
+              <option value="orientation">Orientation</option>
+              <option value="position">Position</option>
+              <option value="bend">Bend &amp; twist</option>
+            </select></label
+          >
+          <p id="metric-help"></p>
+          <div class="metric"><strong id="distance"></strong> <span id="unit"></span></div>
+          <div id="bars"></div>
+          <div id="shares"></div>
+          <div class="row adjust">
+            <h2>Region weights</h2>
+            <button id="restore"><i data-icon="reset"></i> Reset</button>
+          </div>
+          <div id="weights"></div>
+        </section>
+      </main>
+      <div class="bottom">
+        <span id="method"></span><span>Distances weighted by body length</span>
+      </div>
     </div>
     <dialog>
       <div class="row">

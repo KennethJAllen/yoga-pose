@@ -1,8 +1,9 @@
-# Yoga Pose
+# The Geometry of Yoga
 
-Explore 24 hand-authored poses and 480 synthetic variations. Choose two poses,
-compare joint rotations, and scrub through the shortest rotation path while
-watching its projection on a 2D map. All computation runs in the browser.
+**What shape is a Sun Salutation?** A pose becomes a point, and a moving
+body traces a curve through those points. The answer depends on which
+differences you measure. Explore the moving figure and its path, change
+the measurement, then compare poses or two performances of a flow.
 
 ## Run locally
 
@@ -13,84 +14,154 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. No Python installation or dataset download
-is needed for the built-in atlas. Use `npm run build` to produce a static site
-in `dist/` and `npm run preview` to serve it.
+After the first install, restart with `npm run dev` from the current project
+directory. Leave that terminal running and open the URL printed by Vite
+(usually [localhost:5173](http://localhost:5173/)). No Python installation or
+extra download is needed to use the demo. Run `npm run build` to produce a
+static site in `dist/` and `npm run preview` to serve it.
 
-## Try it
+## One minute in the demo
 
-1. Start with Warrior II and Tree. Choose A or B below the map, then click a
-   dot or label. The dropdowns also list all the variants.
-2. Drag the model to rotate it. The arrow keys work when the model has focus.
-   Use the zoom controls to inspect individual joints.
-3. Enable **Joint heat** and open the arrow beside **Pose distance**. The
-   table reports the angle and share of squared distance for every joint.
-4. Increase the arm weight and watch the ranking of contributions and the
-   map change. **Reset** restores unit weights.
-5. Play the transition or drag the slider. The dashed line and moving point
-   show the projected path. Swapping endpoints preserves the displayed pose.
+- **Flow** opens on a Sun Salutation. Drag along the curve, click a label or
+  explore a heatmap column. Turn on **Highlight movement** to see the
+  same four regions on the body. Change **Measure** while paused. The figure
+  stays in the same pose while the path and heatmap change. Try 2× playback.
+  The movement takes half as long on screen and travels the same distance.
+- **Poses** opens on Mountain and Tree. With the default weights, Mountain's
+  nearest named neighbor changes from Tree by position to Knee Lift by
+  orientation to Staff by bend. Select a match under the models or choose
+  A or B to assign a map point. Toggle **Side by side** to inspect one
+  figure. Open the arrow beside **Pose distance** for the breakdown.
+- **Sequences** compares two recorded repetitions. Select **Largest gap**
+  and switch **Flexible pace** off and on. **Play pairs** advances through
+  alignment rows at an even pace, pausing one figure for repeated indices. The four authored examples can
+  also be edited, including repeating a pose to represent a longer hold.
+  The comparisons use supplied samples. They do not generate transitions.
 
-## Data and interpretation
+## From a body to a point
 
-- **Canonical** poses in [src/data.js](src/data.js) specify body orientation
-  and limb directions for one stylized skeleton. Forward kinematics uses 22
-  joints in SMPL body order and fixed bone lengths.
-- **Synthetic** samples use a seeded generator with 20 variations per pose.
-  It applies small random rotations to free limbs and the neck, leaves
-  near-ground support chains fixed, and rejects new ground crossings and
-  some collisions using sampled segment clearances. These checks are
-  approximate. There is no biomechanics or balance solver.
-- **MOYO** is optional. The importer reads local files in memory for this
-  tab. Reloading clears them. No motion capture data is bundled.
+Model the skeleton as a tree of segments. At arc length $s$, a pose gives
+a position $x(s)$ relative to the pelvis and an orientation $R(s)$ in a
+common world frame. The skeleton is piecewise rigid, so position varies
+linearly along each segment, and orientation can jump at a joint.
 
-Classical multidimensional scaling (MDS) fits the named and imported
-landmarks using the two largest positive eigenvalues of the centered Gram
-matrix. Variations and intermediate poses project into the same coordinate
-system. Hiding variations preserves the layout. Distances and contributions
-are computed in the full rotation space. The 2D projection can distort them,
-and clusters around the authored poses arise by design.
-
-## Proposed distance between poses
-
-Compare two poses by measuring the smallest rotation needed to align each
-pair of corresponding joints. For poses $P$ and $Q$ on the same skeleton,
-let $R_j^P, R_j^Q \in SO(3)$ be the rotations of joint $j$ relative to its
-parent. Exclude the global pelvis orientation so that turning the whole
-body leaves the distance unchanged.
-
-The weighted distance on the product of $J$ joint rotation spaces is
+For total modeled length $L$, region weights $w_e$ and a difference
+$g_e(s)$, the body score in [geometry.js](src/geometry.js) is
 
 $$
-d(P,Q) = \sqrt{\sum_{j=1}^{J} w_j \, d_{SO(3)}(R_j^P, R_j^Q)^2}.
+d(P,Q)^2 = \frac{1}{L} \sum_e w_e \int_0^{L_e} g_e(s)^2\,ds.
 $$
 
-The geodesic distance between two rotations $A$ and $B$ is the angle of
-their relative rotation, measured in radians.
+| Measure | What differs | How the integral is evaluated |
+|---|---|---|
+| Position (m) | Distance between matching points with pelvis origins aligned | Two Gauss points integrate squared displacement exactly on each straight segment |
+| Orientation (rad) | Shortest angle between world orientations, including twist | Each rigid segment contributes its length times squared angle |
+| Bend & twist (rad/m) | Shortest angular difference between corresponding parent-relative rotations divided by total outgoing length at that joint | Treat the difference as evenly distributed over that length. The pelvis contributes zero |
+
+The third measure estimates a difference in local bending and twisting.
+It uses the relative rotation between samples, which avoids subtracting two
+rotation vectors on opposite sides of the 180° cut. A uniform turn spread
+proportionally over smaller lengths gives the same integrated bend score.
+The lengths assigned to joints are a modeling choice. The score cannot
+recover unmeasured curvature. All three scores include short extensions for
+the hands, head and toes. Only bend ignores rotation of the whole figure.
+
+The sliders multiply each region's contribution, keeping $L$ fixed.
+Percentages divide each contribution by the squared score. At zero all shares
+are zero. Heat on a comparison figure uses the largest contribution as its
+reference. The viewer frames the figures individually for legibility.
+
+## From a point to a curve
+
+**Flow** sums the whole-body distances between successive recorded frames to
+estimate path length. The gap uses only the first and last frames. For
+example, the first excerpt from take 30 travels about 10.26 m through
+position space and finishes about 4.5 cm from its initial pose. These are
+body-length-weighted measurements on the model. They do not describe
+travel across the floor. Speed changes in the player leave the samples
+untouched. Sampling rate and tracking noise can affect the length.
+
+For each recording and measure, PCA fits up to 48 evenly spaced reference
+frames and projects all frames into the first two directions. The displayed
+curve connects consecutive samples. No closing edge is added. Crossings
+can hide differences in the full model. The heatmap averages each region's
+contribution to speed over roughly 0.2 s bins, using the square root of
+its summed squared contributions divided by the elapsed time. All four
+rows share a scale within a recording and measure. Colors use a square-root
+ramp that saturates at the 98th percentile.
+
+## Recordings and limitations
+
+Six excerpts from one performer are bundled as compact sampled rotations.
+The data used in this project was obtained from the
+[CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/).
+The database was created with funding from NSF EIA-0196217.
+See the [BVH conversion by Bruce Hahne](https://github.com/una-dinosauria/cmu-mocap)
+and the [source recordings and download commands](analysis/README.md#reproduce).
+To regenerate the three `src/cmu-*.json` files after downloading the BVHs, run
+`node analysis/prepare-flow.js`.
+
+The script removes the calibration frame, maps local rotation channels to the
+display rig, aligns the leg rest frames and samples at about 24 Hz. It
+quantizes unit quaternions before storing differences between consecutive
+frames. The viewer decodes and normalizes them. The six boundaries are
+approximate returns to standing, and the five landmarks per flow are visual
+annotations. Each sequence comparison uses a subset of 90 frames per excerpt,
+including landmarks. Distances use simplified skeleton proportions. Foot and
+hand contacts can differ from the original recording. No balance, collision,
+joint loading or anatomical feasibility is inferred.
+
+The [earlier case study](analysis/README.md) and [loop experiment](analysis/homology.md)
+use the original metric on 21 local rotations. Their reported distances and
+thresholds are specific to that metric. The research scripts retain it for
+reproducibility.
+
+## Pose maps
+
+The 24 named poses and 480 reproducible synthetic variations use the same
+skeleton. Variations perturb free limbs and the neck and check some
+collisions and floor crossings. Only Cobra, Reverse Warrior and Seated
+Fold explicitly bend the authored spine. The rig distributes each bend
+equally across three joints.
+
+**MDS · Pose families** fits classical multidimensional scaling to the chosen
+distances. **PCA · Learned groups** uses Euclidean position features or
+rotation matrix features with chord distance $2\sin(\theta/2)$ in place of
+angle $\theta$. K-means requests four groups on enough components to
+capture at least 90% of the variance. The first two are shown. Select a group
+in the legend to see its members. Nearest matches use the full score.
+
+The two default maps fit the named poses and imported stills. Synthetic
+variations are projected afterward. With four or more local stills or
+sampled frames the menu offers an import-only PCA map. The recording map
+uses up to 48 landmarks spread across the imported clips.
+
+## Comparing sequences
+
+At **equal progress**, the longer list determines the number of pairs.
+Each side supplies the nearest sample at the same fraction of its length.
+This preserves differences in the relative duration of a hold. It discards
+absolute duration. For uniformly sampled observations, the squared RMS gap
+approximates a time integral on normalized progress $u$.
 
 $$
-d_{SO(3)}(A,B) = \arccos\left(\frac{\mathrm{tr}(A^\top B)-1}{2}\right).
+D^2 = \int_0^1 d(A(u),B(u))^2\,du.
 $$
 
-The weights $w_j > 0$ control each joint's contribution. Set $w_j = 1$
-for all joints to give equal weight to equal angular changes.
-
-The sliders share a positive weight across joints in each region. Percentages
-divide each contribution by the squared distance. At zero distance all shares
-display as zero. Heat colors are relative to the largest joint contribution.
-
-## Interpolation
-
-For each joint, follow a shortest arc at constant angular speed.
+With **Flexible pace**, [dynamic time warping](https://tslearn.readthedocs.io/en/stable/user_guide/dtw.html)
+chooses an order-preserving path $P$ minimizing the sum of squared pose
+distances. The first and last samples match their counterparts. Each step
+advances one sequence or both by one sample. The displayed score summarizes
+the chosen path.
 
 $$
-R_j(t) = R_j^A \exp\left(t\log\left((R_j^A)^\top R_j^B\right)\right),
-\qquad 0 \le t \le 1.
+\mathrm{RMS}(P) = \sqrt{\frac{1}{|P|}\sum_{(i,j)\in P} d(A_i,B_j)^2}.
 $$
 
-The implementation uses unit quaternions. The root also interpolates for
-display. The viewer recenters the model and places it on the floor. Feet may
-slide and body parts can intersect during transitions. This is a geometric
-illustration and does not prescribe a physical movement.
+The algorithm minimizes the sum before dividing by path length. The result
+is a dissimilarity score. Repeated copies of a pose can align at zero cost.
+The largest gap identifies a pair worth inspecting. Neither score evaluates
+balance, ground contact or the feasibility of a transition.
 
 ## Optional MOYO import
 
@@ -105,11 +176,24 @@ With [uv](https://docs.astral.sh/uv/) installed, run
 uv run --locked python main.py /path/to/sequence.npz /path/to/another.npz
 ```
 
-Choose **Import MOYO** and select `local-data/poses.json`. Each import replaces
-the previous one. The converter takes the middle frame of each of up to 48
-sequences. Use `--frame 120` to select one zero-based frame index for all
-files. Inspect the selected frame because the midpoint may be a transition.
+Choose **Import MOYO** and select `local-data/poses.json`. The converter
+takes the middle frame of each of up to 48 sequences. Use `--frame 120` to
+select one zero-based frame index for all files. Inspect the selected frame
+because the midpoint may be a transition.
 The default assumes a Z-up source. Use `--up y` for Y-up recordings.
+
+For ordered frames, run
+
+```sh
+uv run --locked python main.py --sequence /path/to/first.npz /path/to/second.npz
+```
+
+Import `local-data/sequences.json`. The converter accepts up to 12 clips,
+each with at least two frames. It selects at most 180 evenly spaced frames
+per clip, including both endpoints, and records their original zero-based
+indices. Short events may be missed. No intermediate frames are synthesized.
+Each import replaces the previous data of its kind. The browser accepts
+JSON files up to 8 MB. Imported sequences are read-only.
 
 The converter expects axis-angle vectors in radians in numeric `poses`
 arrays of shape (frames, 3 × joints) or (frames, joints, 3), or separate

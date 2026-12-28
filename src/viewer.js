@@ -8,12 +8,15 @@ const dark = 0x84482f
 const neutral = 0xe2c8ae
 const hot = 0xc34215
 
-export function viewer(container) {
+export function viewer(container, { motion = false } = {}) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   const canvas = renderer.domElement
   canvas.tabIndex = 0
-  canvas.setAttribute('aria-label', '3D pose. Drag or use arrow keys to rotate, plus and minus to zoom.')
+  canvas.setAttribute(
+    'aria-label',
+    '3D pose. Drag or use arrow keys to rotate, plus and minus to zoom.',
+  )
   container.prepend(canvas)
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 40)
@@ -129,31 +132,56 @@ export function viewer(container) {
   for (const r of [0.72, 1.06]) {
     const ring = new T.Mesh(
       new T.RingGeometry(r, r + 0.0025, 128),
-      new T.MeshBasicMaterial({ color: 0xb3a592, transparent: true, opacity: 0.44, side: T.DoubleSide }),
+      new T.MeshBasicMaterial({
+        color: 0xb3a592,
+        transparent: true,
+        opacity: 0.44,
+        side: T.DoubleSide,
+      }),
     )
     ring.rotation.x = -Math.PI / 2
     scene.add(ring)
   }
-  let yaw = 0.42,
-    elevation = 0.205,
+  const initialYaw = motion ? 1.26 : 0.42
+  const initialElevation = motion ? 0.12 : 0.205
+  let yaw = initialYaw,
+    elevation = initialElevation,
     zoom = 1,
     heat = false,
     target = v(0, 0.8, 0)
-  let width = 1,
-    height = 1,
-    span = 2
+  let width = 0,
+    height = 0,
+    frame
+
+  // Draw A and B through one scene and one WebGL context. Scissoring also
+  // keeps a magnified figure inside its half of the comparison.
   function draw() {
-    const h = span / zoom,
-      w = (h * width) / height
-    Object.assign(camera, { top: h / 2, bottom: -h / 2, left: -w / 2, right: w / 2 })
-    camera.updateProjectionMatrix()
-    camera.position.setFromSphericalCoords(6, Math.PI / 2 - elevation, yaw).add(target)
-    camera.lookAt(target)
-    renderer.render(scene, camera)
+    if (!frame || !width || !height) return
+    const { q, energy, second } = frame
+    const count = second ? 2 : 1
+    const cell = width / count
+    renderer.setScissorTest(true)
+    for (let i = 0; i < count; ++i) {
+      const size = arrange(i ? second : q, energy, i)
+      const extent = Math.abs(Math.cos(yaw)) * size.x + Math.abs(Math.sin(yaw)) * size.z
+      const span = Math.max(motion ? 1.85 : 1.55, size.y + 0.32, ((extent + 0.25) * height) / cell)
+      const h = span / zoom,
+        w = (h * cell) / height
+      Object.assign(camera, { top: h / 2, bottom: -h / 2, left: -w / 2, right: w / 2 })
+      camera.updateProjectionMatrix()
+      camera.position.setFromSphericalCoords(6, Math.PI / 2 - elevation, yaw).add(target)
+      camera.lookAt(target)
+      renderer.setViewport(i * cell, 0, cell, height)
+      renderer.setScissor(i * cell, 0, cell, height)
+      renderer.render(scene, camera)
+    }
+    renderer.setScissorTest(false)
   }
-  let frame
-  function position(q, energy) {
-    frame = { q, energy }
+  function position(q, energy, second) {
+    frame = { q, energy, second }
+    draw()
+  }
+  function arrange(q, energy, side) {
     const { p, world } = skeleton(q)
     function place(mesh, j, x = 0, y = 0, z = 0) {
       mesh.position.copy(v(x, y, z).applyQuaternion(world[j])).add(p[j])
@@ -176,15 +204,18 @@ export function viewer(container) {
     ankles.forEach((m, i) => place(m, 7 + i))
     hands.forEach((m, i) => place(m, 20 + i, i === 0 ? 0.064 : -0.064))
     feet.forEach((m, i) => place(m, 7 + i))
-    const max = Math.max(...energy, 0.000001)
+    const max = motion ? 1 : Math.max(...energy, 0.000001)
     for (const { mesh, joint, base } of parts) {
-      if (heat) mesh.material.color.set(neutral).lerp(new T.Color(hot), Math.sqrt(energy[joint] / max))
-      else mesh.material.color.set(base)
+      if (heat)
+        mesh.material.color
+          .set(motion ? 0xcce1da : neutral)
+          .lerp(new T.Color(motion ? 0x07594f : hot), Math.sqrt(energy[joint] / max))
+      else mesh.material.color.set(side ? (base === clay ? 0x35847b : 0x235853) : base)
     }
 
     for (const { dot, joint } of markers) {
       dot.position.copy(p[joint])
-      dot.visible = heat && joint > 0
+      dot.visible = heat && !motion
       dot.material.color.set(0xf1d9b7).lerp(new T.Color(0xac2506), Math.sqrt(energy[joint] / max))
     }
     model.position.set(0, 0, 0)
@@ -195,7 +226,6 @@ export function viewer(container) {
     model.position.set(-target.x, -box.min.y, -target.z)
     const size = box.getSize(v())
     target.set(0, size.y / 2, 0)
-    span = Math.max(1.55, size.y + 0.32, ((Math.hypot(size.x, size.z) + 0.32) * height) / width)
     parts.forEach(({ mesh }, i) => {
       const pos = mesh.position.clone().add(model.position)
       const shadow = shadows[i]
@@ -203,13 +233,14 @@ export function viewer(container) {
       shadow.scale.setScalar(0.33 + pos.y * 0.68)
       shadow.material.opacity = 0.19 / (1 + pos.y * 7)
     })
-    draw()
+    return size
   }
   new ResizeObserver(() => {
     width = container.clientWidth
     height = container.clientHeight
+    if (!width || !height) return
     renderer.setSize(width, height, false)
-    if (frame) position(frame.q, frame.energy)
+    draw()
   }).observe(container)
   function rotate(dx, dy) {
     yaw -= dx
@@ -248,14 +279,14 @@ export function viewer(container) {
     position,
     magnify,
     reset() {
-      yaw = 0.42
-      elevation = 0.205
+      yaw = initialYaw
+      elevation = initialElevation
       zoom = 1
       draw()
     },
     toggle() {
       heat = !heat
-      position(frame.q, frame.energy)
+      draw()
       return heat
     },
   }

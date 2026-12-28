@@ -1,5 +1,5 @@
 import { embed } from './mds.js'
-import { families } from './data.js'
+import { cluster } from './cluster.js'
 
 export function atlas(el, select) {
   const canvas = el.querySelector('canvas'),
@@ -9,39 +9,39 @@ export function atlas(el, select) {
     coords = [],
     projection,
     pair,
-    route = [],
+    groups,
+    palette,
     anchors,
     extras,
     show = true
   let width,
     height,
     hover,
-    labels = [],
-    locatePoint
-  const marker = document.createElement('div')
-  marker.className = 'cursor'
-  el.append(marker)
+    labels = []
   const colors = ['#b64e29', '#226e65']
-  function compute(poses, samples, weights) {
-    projection = embed(poses, weights, poses === anchors ? projection.points : null)
+  function compute(poses, samples, weights, learned, colors, metric) {
+    const previous = poses === anchors && palette === colors ? projection.points : null
+    projection = embed(poses, weights, previous, learned, metric)
+    palette = colors
     anchors = poses
     extras = samples
     coords = [...projection.points, ...samples.map((p) => projection.project(p.q))]
+    const assign = learned ? cluster(projection.points, colors.length) : null
+    groups = poses.concat(samples).map((p, i) => (learned ? assign(coords[i]) : p.family))
+    return { groups, dimensions: coords[0].length }
   }
   function draw() {
     if (!width || !pair) return
     ctx.clearRect(0, 0, width, height)
-    const all = coords.concat(route)
     const bounds = [0, 1].map((i) => {
-      const min = Math.min(...all.map((p) => p[i])),
-        max = Math.max(...all.map((p) => p[i]))
+      const min = Math.min(...coords.map((p) => p[i])),
+        max = Math.max(...coords.map((p) => p[i]))
       return [(max + min) / 2, Math.max(max - min, 0.001)]
     })
     const scale = Math.min((width - 46) / bounds[0][1], (height - 52) / bounds[1][1])
     function locate([x, y]) {
       return [width / 2 + (x - bounds[0][0]) * scale, height / 2 - (y - bounds[1][0]) * scale]
     }
-    locatePoint = locate
     points = coords.map(locate)
     function disk([x, y], r, color) {
       ctx.beginPath()
@@ -50,17 +50,14 @@ export function atlas(el, select) {
       ctx.fill()
     }
     const poses = anchors.concat(extras)
-    if (show) extras.forEach((p, i) => disk(points[anchors.length + i], 2.5, families[p.family] + '59'))
-    ctx.beginPath()
-    route.map(locate).forEach(([x, y]) => ctx.lineTo(x, y))
-    ctx.setLineDash([4, 4])
-    ctx.lineWidth = 1.4
-    ctx.strokeStyle = '#484741aa'
-    ctx.stroke()
-    ctx.setLineDash([])
+    if (show)
+      extras.forEach((_, i) => {
+        const idx = anchors.length + i
+        disk(points[idx], 2.5, palette[groups[idx]] + '59')
+      })
     anchors.forEach((p, i) => {
       disk(points[i], 6, '#fffefa')
-      disk(points[i], 4.7, families[p.family])
+      disk(points[i], 4.7, palette[groups[i]])
     })
     ctx.textBaseline = 'middle'
     ctx.textAlign = 'center'
@@ -91,7 +88,8 @@ export function atlas(el, select) {
         [x - w / 2, y + pad + 6],
       ]) {
         if (l < 0 || t < 9 || l + w > width || t > height - 9) continue
-        if (boxes.some(([a, b, c, d]) => l < c + 3 && l + w > a - 3 && t < d + 8 && t > b - 8)) continue
+        if (boxes.some(([a, b, c, d]) => l < c + 3 && l + w > a - 3 && t < d + 8 && t > b - 8))
+          continue
         labels.push({ x: l, y: t, w, i })
         boxes.push([l, t - 8, l + w, t + 8])
         ctx.lineWidth = 3
@@ -124,8 +122,9 @@ export function atlas(el, select) {
     })
     if (index >= 0) return index
     return (
-      labels.find(({ x, y, w }) => e.offsetX >= x && e.offsetX <= x + w && Math.abs(e.offsetY - y) < 8)
-        ?.i ?? -1
+      labels.find(
+        ({ x, y, w }) => e.offsetX >= x && e.offsetX <= x + w && Math.abs(e.offsetY - y) < 8,
+      )?.i ?? -1
     )
   }
   function clear() {
@@ -160,16 +159,8 @@ export function atlas(el, select) {
   document.fonts.ready.then(draw)
   return {
     compute,
-    track(q, t) {
-      marker.hidden = t === 0 || t === 1
-      if (marker.hidden || !locatePoint) return
-      const [x, y] = locatePoint(projection.project(q))
-      marker.style.left = x + 'px'
-      marker.style.top = y + 'px'
-    },
-    update(selected, path, visible) {
+    update(selected, visible) {
       pair = selected
-      route = path.map(projection.project)
       show = visible
       clear()
     },

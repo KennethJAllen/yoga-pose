@@ -26,7 +26,7 @@ export const names = [
   'Right wrist',
 ]
 export const parents = [-1, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9, 12, 13, 14, 16, 17, 18, 19]
-const offsets = [
+export const offsets = [
   [0, 0, 0],
   [0.095, 0, 0],
   [-0.095, 0, 0],

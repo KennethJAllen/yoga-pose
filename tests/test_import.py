@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from main import load_pose
+from main import load_pose, load_sequence
 
 
 class ImportTests(unittest.TestCase):
@@ -23,6 +23,23 @@ class ImportTests(unittest.TestCase):
                 self.assertEqual(load_pose(path, 0)["rotations"][0], [0, .01, .02])
                 with self.assertRaises(ValueError):
                     load_pose(path, 3)
+
+    def test_sequence_sampling(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.npz"
+            for count in (2, 45, 180, 601):
+                frames = np.arange(count * 72).reshape(count, 24, 3)
+                np.savez(path, poses=frames)
+                clip = load_sequence(path)
+                indices = clip["indices"]
+                self.assertEqual(len(indices), min(180, count))
+                self.assertEqual(indices, sorted(set(indices)))
+                self.assertEqual((indices[0], indices[-1]), (0, count - 1))
+                np.testing.assert_array_equal(clip["rotations"], frames[indices, :22])
+            for poses in [np.zeros((1, 66)), np.full((2, 66), np.nan)]:
+                np.savez(path, poses=poses)
+                with self.assertRaises(ValueError):
+                    load_sequence(path)
 
     def test_bad_inputs(self):
         with tempfile.TemporaryDirectory() as directory:
