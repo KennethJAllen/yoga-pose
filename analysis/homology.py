@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def load(directory):
-    # Use the same channel order and quaternion conventions as recordings.js.
+    # Use the same channel order and quaternion conventions as the case study.
     js = """
     import { recording } from './analysis/cmu.js'
     for (const id of [30,31,32]) {
@@ -33,7 +33,7 @@ def load(directory):
 
 
 def distances(q):
-    # Vectorized unit-weight rotation distance from src/rig.js.
+    # Vectorized unit-weight rotation distance used in the case study.
     d = np.zeros((len(q), len(q)))
     for joint in q.transpose(1, 0, 2):
         dot = np.abs(joint @ joint.T)

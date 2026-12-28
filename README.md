@@ -94,5 +94,3 @@ Motion capture data comes from the
 
 The earlier exploratory case study and loop homology notes remain in
 [analysis/README.md](analysis/README.md) and [analysis/homology.md](analysis/homology.md).
-Optional local MOYO `.npz` conversion remains in [main.py](main.py) (tested via
-`uv run --locked python -m unittest discover -s tests`).

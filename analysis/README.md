@@ -243,10 +243,12 @@ these channels.
 
 ## Reproduce
 
-From the repository root with the app's npm dependencies installed, run
-`node analysis/poses.js`. For the recorded analysis, the following commands
-fetch about 11 MB from a pinned [CMU BVH mirror](https://github.com/una-dinosauria/cmu-mocap).
-The scripts run locally and require no extra dependencies.
+The scripts behind this study used the app's original JavaScript modules and
+were removed after the move to TypeScript. To rerun them, check out commit
+[`4814343`](https://github.com/KennethJAllen/yoga-pose/tree/4814343), run
+`npm ci`, then `node analysis/poses.js`. For the recorded analysis, the
+following commands fetch about 11 MB from a pinned
+[CMU BVH mirror](https://github.com/una-dinosauria/cmu-mocap).
 
 ```sh
 mkdir -p local-data/cmu
@@ -256,12 +258,11 @@ done
 node analysis/recordings.js local-data/cmu
 ```
 
-[cmu.js](cmu.js) maps corresponding BVH channels into the app's joint order,
-composing the two hip channels per side and the two neck channels. No body
-retargeting is assumed. Comparisons stay within one rig. [recordings.js](recordings.js)
-calls the existing distance, interpolation, sequence and PCA code. The BVH
-reader is specific to these files and is separate from the browser importer.
-All reported comparisons use unit joint weights unless stated otherwise.
+[cmu.js](cmu.js), which remains here for the [homology experiment](homology.md),
+maps corresponding BVH channels into the app's joint order, composing the two
+hip channels per side and the two neck channels. No body retargeting is assumed.
+Comparisons stay within one rig. All reported comparisons use unit joint weights
+unless stated otherwise.
 
 Data credit goes to the CMU Graphics Lab Motion Capture Database, supported
 by NSF EIA-0196217, and Bruce Hahne for the BVH conversion.

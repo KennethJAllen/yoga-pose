@@ -1,7 +1,7 @@
 [project]
 name = "yoga-pose"
 version = "0.1.0"
-description = "Local MOYO pose importer for the interactive yoga pose atlas"
+description = "Analysis environment for the yoga pose homology experiment"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
