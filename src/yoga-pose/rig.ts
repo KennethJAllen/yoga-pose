@@ -1,0 +1,174 @@
+import { Quaternion, Vector3, Matrix4, Euler, MathUtils } from 'three'
+
+// SMPL 22-joint body order. X is the model's left, Y is up, Z is forward.
+export const names = [
+  'Pelvis',
+  'Left hip',
+  'Right hip',
+  'Lower spine',
+  'Left knee',
+  'Right knee',
+  'Mid spine',
+  'Left ankle',
+  'Right ankle',
+  'Upper spine',
+  'Left foot',
+  'Right foot',
+  'Neck',
+  'Left collar',
+  'Right collar',
+  'Head',
+  'Left shoulder',
+  'Right shoulder',
+  'Left elbow',
+  'Right elbow',
+  'Left wrist',
+  'Right wrist',
+] as const
+
+export const parents: readonly number[] = [
+  -1, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9, 12, 13, 14, 16, 17, 18, 19,
+]
+
+export const offsets: readonly Vector3[] = [
+  [0, 0, 0],
+  [0.095, 0, 0],
+  [-0.095, 0, 0],
+  [0, 0.14, 0],
+  [0, -0.432, 0],
+  [0, -0.432, 0],
+  [0, 0.15, 0],
+  [0, -0.422, 0],
+  [0, -0.422, 0],
+  [0, 0.155, 0],
+  [0, -0.043, 0.135],
+  [0, -0.043, 0.135],
+  [0, 0.115, 0],
+  [0.07, 0.032, 0],
+  [-0.07, 0.032, 0],
+  [0, 0.092, 0],
+  [0.137, 0, 0],
+  [-0.137, 0, 0],
+  [0.305, 0, 0],
+  [-0.305, 0, 0],
+  [0.258, 0, 0],
+  [-0.258, 0, 0],
+].map(([x, y, z]) => new Vector3(x, y, z))
+
+export const regions = ['Arms', 'Legs', 'Spine', 'Head'] as const
+export const jointRegion: readonly number[] = [
+  -1, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 3, 0, 0, 3, 0, 0, 0, 0, 0, 0,
+]
+
+export type PoseRotations = readonly Quaternion[]
+
+export interface SkeletonState {
+  p: Vector3[]
+  world: Quaternion[]
+}
+
+export function skeleton(q: PoseRotations): SkeletonState {
+  const p: Vector3[] = []
+  const world: Quaternion[] = []
+  parents.forEach((parent, i) => {
+    world.push(i ? world[parent].clone().multiply(q[i]) : q[0].clone())
+    const offset = offsets[i].clone()
+    p.push(i ? offset.applyQuaternion(world[parent]).add(p[parent]) : offset)
+  })
+  return { p, world }
+}
+
+export type Vec3Tuple = readonly [number, number, number]
+export type EulerTuple = readonly number[]
+
+export interface PoseSpec {
+  base?: EulerTuple
+  torso?: EulerTuple
+  head?: EulerTuple
+  legs?: readonly [readonly Vec3Tuple[], readonly Vec3Tuple[]]
+  arms?: readonly [readonly Vec3Tuple[], readonly Vec3Tuple[]]
+  feet?: readonly [EulerTuple?, EulerTuple?]
+  ankleFlex?: readonly [(number | null)?, (number | null)?]
+  hands?: readonly [EulerTuple?, EulerTuple?]
+}
+
+function rotation([pitch = 0, yaw = 0, roll = 0]: EulerTuple = []): Quaternion {
+  return new Quaternion().setFromEuler(
+    new Euler(
+      MathUtils.degToRad(pitch),
+      MathUtils.degToRad(yaw),
+      MathUtils.degToRad(roll),
+      'YXZ',
+    ),
+  )
+}
+
+// Specify limb directions in world coordinates; solve back into parent-relative quaternions.
+export function buildPose({
+  base,
+  torso,
+  head,
+  legs,
+  arms,
+  feet,
+  ankleFlex,
+  hands,
+}: PoseSpec): Quaternion[] {
+  const q = names.map(() => new Quaternion())
+  const root = (q[0] = rotation(base))
+  const chest = torso ? rotation(torso) : root
+  const bend = new Quaternion().slerp(root.clone().invert().multiply(chest), 1 / 3)
+  for (const j of [3, 6, 9]) q[j].copy(bend)
+  if (head) {
+    q[12].slerp(chest.clone().invert().multiply(rotation(head)), 0.65)
+    q[15].copy(chest).multiply(q[12]).invert().multiply(rotation(head))
+  }
+
+  function point(j: number, child: number, frame: Quaternion, dir: Vec3Tuple): Quaternion {
+    const local = new Vector3(...dir).normalize().applyQuaternion(frame.clone().invert())
+    q[j].setFromUnitVectors(offsets[child].clone().normalize(), local)
+    return frame.clone().multiply(q[j])
+  }
+
+  for (let k = 0; k < 2; k++) {
+    const s = k === 0 ? 1 : -1
+    const legSpec = legs?.[k]
+    const thigh: Vec3Tuple = legSpec?.[0] ?? [0, -1, 0]
+    const shin: Vec3Tuple = legSpec?.[1] ?? thigh
+    const upperLeg = new Vector3(...thigh).normalize()
+    const lowerLeg = new Vector3(...shin).normalize()
+    const foot = rotation(feet?.[k])
+    const flex = ankleFlex?.[k]
+
+    const hinge = new Vector3().crossVectors(upperLeg, lowerLeg)
+    const up = upperLeg.clone().negate()
+    if (hinge.lengthSq() < 1e-10 && flex == null) {
+      hinge.crossVectors(up, new Vector3(0, 0, 1).applyQuaternion(foot))
+    }
+    if (hinge.lengthSq() > 1e-10) {
+      hinge.normalize()
+      const basis = new Matrix4().makeBasis(hinge, up, new Vector3().crossVectors(hinge, up))
+      q[1 + k].setFromRotationMatrix(basis).premultiply(root.clone().invert())
+    } else {
+      point(1 + k, 4 + k, root, thigh)
+    }
+    q[4 + k].setFromAxisAngle(new Vector3(1, 0, 0), upperLeg.angleTo(lowerLeg))
+    if (flex != null) {
+      q[7 + k].copy(rotation([flex]))
+    } else {
+      const knee = root
+        .clone()
+        .multiply(q[1 + k])
+        .multiply(q[4 + k])
+      q[7 + k].copy(knee).invert().multiply(foot)
+    }
+
+    const armSpec = arms?.[k]
+    const upper: Vec3Tuple = armSpec?.[0] ?? [s * 0.12, -1, 0]
+    const lower: Vec3Tuple = armSpec?.[1] ?? upper
+    const shoulder = point(16 + k, 18 + k, chest, upper)
+    const elbow = point(18 + k, 20 + k, shoulder, lower)
+    if (hands?.[k]) q[20 + k].copy(elbow).invert().multiply(rotation(hands[k]))
+  }
+  return q
+}

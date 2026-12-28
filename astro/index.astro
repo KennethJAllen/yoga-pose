@@ -1,0 +1,167 @@
+---
+import Base from '../../layouts/Base.astro';
+import Math from '../../components/Math.astro';
+import 'katex/dist/katex.min.css';
+---
+<Base
+  title="The Geometry of Yoga — Kenneth Allen"
+  description="What makes two yoga poses similar, and what shape is a Sun Salutation? Explore pose space with and without gravity (modulo SO(3)) and watch a recorded flow fold into a figure-eight."
+>
+  <section class="page-section">
+    <div class="container detail-container yp-wide">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/#portfolio">← Portfolio</a>
+      </nav>
+      <div class="detail">
+        <h1>The Geometry of Yoga</h1>
+        <p class="yp-intro">
+          <strong>Upward Staff</strong> is a seated pose; <strong>Downward Dog</strong> is inverted
+          on hands and feet. On the mat they feel worlds apart, yet they are nearly the same body
+          shape rotated by <Math expr={String.raw`132^\circ`} />. Toggle
+          <strong>Ignore whole-body rotation</strong> below to watch the figures align and the
+          entire pose map reorganize—then switch to <strong>Sun Salutation Flow</strong> to follow a
+          recorded sequence as a curve through the same space.
+        </p>
+
+        <div id="yp-app"></div>
+
+        <div class="prose yp-prose">
+          <h2>A pose as a point</h2>
+          <p>
+            To map yoga poses onto a screen, we first need a way to say how far apart two poses are.
+            Rather than comparing an arbitrary list of joint angles, imagine tracing continuously
+            along the body—spine, neck, arms, and legs—as a branching tree
+            <Math expr={String.raw`T`} /> of total length <Math expr={String.raw`L`} />. In any
+            pose <Math expr={String.raw`P`} />, every point <Math expr={String.raw`s \in T`} />
+            sits at a 3D position <Math expr={String.raw`x_P(s) \in \mathbb{R}^3`} /> measured
+            relative to the pelvis.
+          </p>
+          <p>
+            That turns a pose into a single point in a high-dimensional space
+            <Math expr={String.raw`\mathcal{P}`} />. The distance between two poses
+            <Math expr={String.raw`P`} /> and <Math expr={String.raw`Q`} /> is simply the
+            root-mean-square distance each point of your body would have to travel to get from one
+            to the other:
+          </p>
+          <Math
+            block
+            expr={String.raw`d(P, Q)^2 \;=\; \frac{1}{L}\int_T \|x_P(s) - x_Q(s)\|^2\,ds.`}
+          />
+          <p>
+            Standing in Mountain Pose on the left side of the mat or the right side gives distance
+            zero, because pelvis translation is removed. Gravity, however, is still present: lying
+            flat in Plank or inverting in Handstand moves every limb far from where it sat while
+            standing upright. That is why the <strong>With gravity</strong> map naturally separates
+            poses into upright, seated, and floor neighborhoods.
+          </p>
+
+          <h2>Forgetting which way is down</h2>
+          <p>
+            Now ask a different question: what if two poses count as the same whenever one is just a
+            rotated copy of the other? Take <strong>Upward Staff</strong> and
+            <strong>Downward Dog</strong>. Both bend the hips near a right angle and reach both arms
+            straight overhead. Only gravity distinguishes them—and the same is true of
+            <strong>Upward Salute</strong> and <strong>Handstand</strong>
+            (<Math expr={String.raw`180^\circ`} /> apart), or <strong>Mountain</strong> and
+            <strong>Locust</strong> (<Math expr={String.raw`93^\circ`} /> apart).
+          </p>
+          <p>
+            Mathematically, we take the quotient space
+            <Math expr={String.raw`\mathcal{P}/SO(3)`} />, gluing together poses that differ by a
+            rigid rotation <Math expr={String.raw`g \in SO(3)`} /> and shift
+            <Math expr={String.raw`c \in \mathbb{R}^3`} />. The distance between two body shapes is
+            the smallest gap you can achieve after turning one pose freely in 3D to best match the
+            other:
+          </p>
+          <Math
+            block
+            expr={String.raw`d_{\mathcal{P}/SO(3)}(P, Q)^2 \;=\; \min_{g \in SO(3),\, c \in \mathbb{R}^3}\;\frac{1}{L}\int_T \|g\,x_Q(s) + c - x_P(s)\|^2\,ds.`}
+          />
+          <p>
+            This is a classical Procrustes problem: centering both poses at their body-length
+            centroids yields the optimal shift, and the optimal rotation
+            <Math expr={String.raw`g^* \in SO(3)`} /> has an exact closed-form solution via a
+            <Math expr={String.raw`4\times 4`} /> quaternion eigenproblem. When you click
+            <strong>Ignore whole-body rotation</strong>, the teal figure literally rotates by that
+            exact <Math expr={String.raw`g^*`} /> and glides onto the magenta figure—so
+            <strong>Downward Dog</strong> flips upright and lands within
+            <Math expr={String.raw`5\text{ cm}`} /> of <strong>Upward Staff</strong>.
+          </p>
+          <p>
+            Watch what happens to the clusters on the map at the same time. With gravity included,
+            similarity clustering discovers <em>where you are relative to the floor</em> (standing,
+            seated, horizontal). Modulo <Math expr={String.raw`SO(3)`} />, gravity vanishes and the
+            clusters reorganize around <em>intrinsic body shape</em>: straight lines (Mountain,
+            Locust, Plank), arms overhead (Upward Salute, Handstand, Downward Dog, Upward Staff),
+            open wide stances (Warrior II, Star, Half Moon), and compact folds (Staff, Boat, Easy
+            Seat).
+          </p>
+
+          <h2>A flow as a curve</h2>
+          <p>
+            Once a pose is a point, a moving body traces a curve
+            <Math expr={String.raw`\gamma : [0, \tau] \to \mathcal{P}`} /> through pose space. A
+            recorded Sun Salutation starts and finishes near Mountain Pose, drawing a loop whose
+            total arc length
+          </p>
+          <Math
+            block
+            expr={String.raw`\mathcal{L}(\gamma) \;=\; \int_0^\tau \|\dot{\gamma}(t)\|\,dt`}
+          />
+          <p>
+            depends only on the geometry of the path, not on how fast you move. Try switching the
+            playback speed to <strong>2×</strong>: the dancer finishes in half the time while
+            traveling the exact same distance through pose space.
+          </p>
+          <p>
+            The nicest surprise happens when you switch the <strong>Sun Salutation Flow</strong> map
+            to <strong>Ignore whole-body rotation</strong>. With gravity included, the flow reads as
+            one wide loop—<strong>Low plank</strong> sits near the far edge,
+            <Math expr={String.raw`0.63\text{ m}`} /> away from Mountain. Quotient out whole-body
+            rotation and <strong>Low plank</strong> pulls straight back to within
+            <Math expr={String.raw`0.15\text{ m}`} /> of Start (an
+            <Math expr={String.raw`84^\circ`} /> pitch), folding the single loop into a
+            <strong>figure-eight</strong>. Halfway through a Sun Salutation, your body quietly
+            revisits Mountain Pose—just lying sideways in gravity—separating the descent to plank
+            from the return through backbend and Downward Dog.
+          </p>
+
+          <p class="yp-foot">
+            Motion capture data from the
+            <a href="https://mocap.cs.cmu.edu/">CMU Graphics Lab Motion Capture Database</a>
+            (Subject 144, takes 30–32, NSF EIA-0196217), converted to BVH by
+            <a href="https://github.com/una-dinosauria/cmu-mocap">Bruce Hahne</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { mount } from '../../yoga-pose/main';
+  mount(document.getElementById('yp-app')!);
+</script>
+
+<style>
+  .yp-wide { max-width: 960px; }
+
+  .yp-intro {
+    color: var(--fg-soft);
+    max-width: 68ch;
+    margin: 0 0 1.5rem;
+  }
+
+  .yp-prose { max-width: 68ch; }
+  .yp-prose :global(.cs-math-block) {
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin: 1rem 0 1.25rem;
+    color: var(--fg);
+  }
+  .yp-foot {
+    margin-top: 2rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+</style>
