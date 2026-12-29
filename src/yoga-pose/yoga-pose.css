@@ -162,6 +162,35 @@
   color: var(--yp-fg);
 }
 
+/* Sanskrit names, under the English */
+.yp-label small,
+.yp-tile small {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--yp-muted-strong);
+}
+
+.yp-name-a small,
+.yp-name-b small {
+  padding-left: calc(22px + 0.5rem);
+}
+
+/* The pose being entered, and the breath that goes with it */
+.yp-cue {
+  min-height: 2.75rem;
+}
+
+.yp-breath {
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: #fbe6ee;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #a81f56;
+}
+
 .yp-map,
 .yp-viewer,
 .yp-path {
@@ -255,7 +284,8 @@
 }
 
 .yp-stat strong {
-  font-size: 1.75rem;
+  display: block;
+  font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -269,6 +299,16 @@
 .yp-stat small {
   font-size: 0.92rem;
   color: var(--yp-muted-strong);
+}
+
+.yp-note {
+  max-width: 44rem;
+  margin: 0 0 0.75rem;
+  color: var(--yp-soft);
+}
+
+.yp-note:empty {
+  display: none;
 }
 
 .yp-method {
@@ -293,7 +333,7 @@
 }
 
 .yp-method p {
-  margin: 0;
+  margin: 0 0 0.4rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -464,7 +504,7 @@
     gap: 1rem;
   }
   .yp-stat strong {
-    font-size: 1.5rem;
+    font-size: 1.15rem;
   }
   .yp-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -488,6 +528,27 @@
 
 .yp-prose {
   max-width: 68ch;
+}
+
+.yp-prose li {
+  margin-bottom: 0.4rem;
+  color: var(--fg-soft);
+}
+
+.yp-curious {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule, #d0d0d0);
+}
+
+.yp-curious summary {
+  cursor: pointer;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.yp-curious[open] summary {
+  margin-bottom: 1rem;
 }
 
 /* Inline maths at the size of the surrounding text. */

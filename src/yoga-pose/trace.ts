@@ -35,8 +35,7 @@ interface Stop {
 
 function keyPoses(frames: readonly FlowFrame[]): Stop[] {
   const seen = new Set<string>()
-  return frames.flatMap(({ landmark }, i) => {
-    const text = landmark || (i === 0 ? 'Start' : '')
+  return frames.flatMap(({ landmark: text }, i) => {
     if (!text) return []
     const first = !seen.has(text)
     seen.add(text)
@@ -195,7 +194,7 @@ function drawTimeline(svg: SVGSVGElement, frames: readonly FlowFrame[], times: r
   // Labels sit in rows beneath the track. First visits to a pose are placed ahead of returns to
   // it, and on a narrow screen returns go unlabelled.
   const roomy = width > 30 * stops.length
-  const rows: [number, number][][] = roomy ? [[], []] : [[], [], []]
+  const rows: [number, number][][] = [[], [], []]
   const returns = roomy ? stops.filter((s) => !s.first) : []
   for (const { text, i } of [...stops.filter((s) => s.first), ...returns]) {
     const label = addEl(svg, 'text', { 'data-index': i }, text) as SVGTextElement

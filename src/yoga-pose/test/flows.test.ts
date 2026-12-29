@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import { distance2, type FlowMetric } from '../geometry'
 import { HANDS } from '../choreography'
-import { poseByName } from '../data'
+import { poseByName, sanskrit } from '../data'
 import { flows, type FlowFrame as Frame } from '../flows'
 import { skeleton } from '../rig'
 
@@ -11,6 +11,14 @@ it('names every flow uniquely, with a caption for each geometry and a cover on i
   for (const { name, cover, caption, frames } of flows) {
     expect(frames.some((f) => f.landmark === cover), name).toBe(true)
     expect(caption.position && caption.shape, name).toBeTruthy()
+  }
+})
+
+it('calls out a breath for every step, and a Sanskrit name for every pose on the path', () => {
+  for (const { name, cues, frames } of flows) {
+    expect(cues[0].time, name).toBe(0)
+    for (const { pose, breath } of cues) expect(pose && breath, name).toBeTruthy()
+    for (const { landmark } of frames) if (landmark) expect(sanskrit(landmark), landmark).toBeTruthy()
   }
 })
 
@@ -44,8 +52,8 @@ const between = (a: Frame, b: Frame, metric: FlowMetric) => Math.sqrt(distance2(
 describe('planted hands', () => {
   // From the first lunge to the last pose on the hands, leaving out each Warrior between.
   it.each([
-    ['Sun Salutation A', [[5, 18]]],
-    ['Sun Salutation B', [[9.2, 18.7], [24.1, 33.6], [39, 48.5]]],
+    ['Sun Salutation A', [[9.1, 20.4]]],
+    ['Sun Salutation B', [[9.2, 18.1], [23.5, 32.4], [37.8, 49.1]]],
   ])('stay still in %s', (name, spans) => {
     for (const frame of flows.find((f) => f.name === name)!.frames) {
       if (!spans.some(([start, end]) => frame.time >= start && frame.time <= end)) continue
@@ -70,20 +78,20 @@ function pathLength(frames: readonly Frame[], metric: FlowMetric): number {
 describe('Sun Salutation A', () => {
   const { frames } = flows[0]
 
-  it('returns to the same Fold and Reach it passed on the way down', () => {
-    for (const name of ['Fold', 'Reach']) {
+  it('returns to the same poses it passed on the way down', () => {
+    for (const name of ['Mountain', 'Upward Salute', 'Forward Fold', 'Half Lift']) {
       const [first, second] = frames.filter((f) => f.landmark === name)
       expect(distance2(first.q, second.q, 'position'), name).toBeCloseTo(0, 6)
     }
   })
 
-  it('folds Low plank back near Start modulo SO(3), and travels less', () => {
-    const plank = frames.find((f) => f.landmark === 'Low plank')!
+  it('folds Low Plank back near Mountain modulo SO(3), and travels less', () => {
+    const plank = frames.find((f) => f.landmark === 'Low Plank')!
     const gap = (metric: FlowMetric) => Math.sqrt(distance2(frames[0].q, plank.q, metric))
     expect(gap('position')).toBeCloseTo(0.65, 2)
     expect(gap('shape')).toBeCloseTo(0.17, 2)
-    expect(pathLength(frames, 'position')).toBeCloseTo(7.31, 1)
-    expect(pathLength(frames, 'shape')).toBeCloseTo(4.65, 1)
+    expect(pathLength(frames, 'position')).toBeCloseTo(7.78, 1)
+    expect(pathLength(frames, 'shape')).toBeCloseTo(5.17, 1)
   })
 })
 
@@ -106,9 +114,9 @@ describe('Sun Salutation B', () => {
     }
   })
 
-  it('brings Chair to Down dog modulo SO(3), but keeps the mirrored Warriors apart', () => {
-    expect(between(at('Chair'), at('Down dog'), 'position')).toBeCloseTo(0.91, 2)
-    expect(between(at('Chair'), at('Down dog'), 'shape')).toBeCloseTo(0.15, 2)
+  it('brings Chair to Downward Dog modulo SO(3), but keeps the mirrored Warriors apart', () => {
+    expect(between(at('Chair'), at('Downward Dog'), 'position')).toBeCloseTo(0.91, 2)
+    expect(between(at('Chair'), at('Downward Dog'), 'shape')).toBeCloseTo(0.15, 2)
     expect(between(right, left, 'position')).toBeCloseTo(0.53, 2)
     expect(between(right, left, 'shape')).toBeCloseTo(0.24, 2)
   })

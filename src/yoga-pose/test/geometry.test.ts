@@ -59,8 +59,8 @@ describe('metric-tree distances & Procrustes mod SO(3)', () => {
     expect(ab.distance2).toBeLessThanOrEqual(positionDistance2(a, b) + 1e-10)
   })
 
-  it('collapses rotated twins (Upward Staff / Downward Dog, Handstand / Upward Salute) into shared clusters', () => {
-    const staff = poseByName('Upward Staff')
+  it('collapses rotated twins (Staff, Arms Up / Downward Dog, Handstand / Upward Salute) into shared clusters', () => {
+    const staff = poseByName('Staff, Arms Up')
     const dog = poseByName('Downward Dog')
     const handstand = poseByName('Handstand')
     const salute = poseByName('Upward Salute')

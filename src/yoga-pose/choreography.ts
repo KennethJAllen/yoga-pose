@@ -1,5 +1,5 @@
-import { MathUtils, Quaternion, Vector3 } from 'three'
-import { buildPose, skeleton, type PoseRotations, type Vec3Tuple } from './rig'
+import { MathUtils, Vector3 } from 'three'
+import { buildPose, skeleton, type Hand, type PoseRotations, type Vec3Tuple } from './rig'
 import type { FlowFrame } from './flows'
 
 /**
@@ -187,6 +187,12 @@ export function choreograph(keys: readonly Key[]): FlowFrame[] {
       return reachTo(shoulders[i], target, UPPER_ARM, FOREARM, new Vector3(s * 0.25, -z, y))
     })
 
+    // Free palms face in and the hand follows the forearm; planted, they press down, fingers forward.
+    const hands = sides.map((s, i): Hand => ({
+      palm: new Vector3(-s, 0, 0).lerp(new Vector3(0, -1, 0), planted).toArray(),
+      fingers: new Vector3(...arms[i][1]).normalize().lerp(new Vector3(0, 0, 1), planted).toArray(),
+    }))
+
     const q = buildPose({
       base: [spine[0], turnAt(t)],
       torso: [spine[1]],
@@ -197,10 +203,8 @@ export function choreograph(keys: readonly Key[]): FlowFrame[] {
         [footAt[0](t), outAt[0](t)],
         [footAt[1](t), -outAt[1](t)],
       ],
-      hands: [[0, -90], [0, 90]],
+      hands: [hands[0], hands[1]],
     })
-    // Hands follow the forearm in the air and lie flat when planted.
-    for (const j of [20, 21]) q[j] = new Quaternion().slerp(q[j], planted)
     return { q, root }
   }
 

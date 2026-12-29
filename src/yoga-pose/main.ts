@@ -7,21 +7,21 @@ const TABS = ['poses', 'flows'] as const
 type Tab = (typeof TABS)[number]
 
 const ABOUT: Record<FlowMetric, string> = {
-  position: 'Poses are compared as performed on the mat, with gravity pointing down.',
-  shape: 'The whole body may turn freely in 3D (modulo SO(3)), so only its shape counts.',
+  position: 'Poses are compared as you practice them: standing, sitting and upside down all differ.',
+  shape: 'Bodies are turned to line up as closely as possible, so only the outline counts.',
 }
 
 const TEMPLATE = `
 <div class="yp-mode-bar">
   <div class="yp-segmented" role="group" aria-label="How poses are compared">
-    <button type="button" data-metric="position">With gravity</button>
-    <button type="button" data-metric="shape">Ignore whole-body rotation</button>
+    <button type="button" data-metric="position">On the mat</button>
+    <button type="button" data-metric="shape">Shape only</button>
   </div>
   <p class="yp-quiet" aria-live="polite"></p>
 </div>
 
 <div class="yp-tabs" role="tablist" aria-label="Explorer views">
-  <button type="button" class="yp-tab" role="tab" id="yp-tab-poses" aria-controls="yp-panel-poses">Pose Space</button>
+  <button type="button" class="yp-tab" role="tab" id="yp-tab-poses" aria-controls="yp-panel-poses">Poses</button>
   <button type="button" class="yp-tab" role="tab" id="yp-tab-flows" aria-controls="yp-panel-flows">Flows</button>
 </div>
 

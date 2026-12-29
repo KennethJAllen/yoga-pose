@@ -1,125 +1,136 @@
 <h1>The Geometry of Yoga</h1>
 <p class="yp-intro">
-  <strong>Upward Staff</strong> is a seated pose; <strong>Downward Dog</strong> is
-  inverted on hands and feet. On the mat they feel worlds apart, yet they are nearly the
-  same body shape rotated by <span data-tex="132^\circ"></span>. Toggle
-  <strong>Ignore whole-body rotation</strong> below to watch the figures align and the
-  entire pose map reorganize—then open <strong>Flows</strong> to follow a whole sequence as a
-  curve through the same space.
+  Sit in <strong>Staff Pose</strong> with your arms overhead. Now think of
+  <strong>Downward Dog</strong>. They feel nothing alike, yet turn one to line up with the
+  other and they are almost the same shape. What changes is your relationship to the floor:
+  what holds you up, what has to work and what gets to let go. Choose
+  <strong>Shape only</strong> to watch them meet, then open <strong>Flows</strong> to follow
+  a Sun Salutation from pose to pose.
+</p>
+<p class="yp-intro">
+  This compares the outlines of poses, not effort, sensation or breath. Those are what the
+  outline leaves out, and much of what makes each pose its own.
 </p>
 
 <div id="yp-app"></div>
 
 <div class="prose yp-prose">
-  <h2>A pose as a point</h2>
+  <h2>One shape, two poses</h2>
   <p>
-    To map yoga poses onto a screen, we first need a way to say how far apart two poses
-    are. Rather than comparing an arbitrary list of joint angles, imagine tracing
-    continuously along the body—spine, neck, arms, and legs—as a branching tree
-    <span data-tex="T"></span> of total length <span data-tex="L"></span>. In any pose
-    <span data-tex="P"></span>, every point <span data-tex="s \in T"></span> sits at a 3D
-    position <span data-tex="x_P(s) \in \mathbb{R}^3"></span> measured relative to the
-    pelvis.
+    Teachers use shared shapes all the time: practice a shape where the floor supports you,
+    then take it somewhere harder. Raising your arms in Staff lets you find the fold at the
+    hips and the long reach of Downward Dog without any weight on your hands.
   </p>
   <p>
-    That turns a pose into a single point in a high-dimensional space
-    <span data-tex="\mathcal{P}"></span>. The distance between two poses
-    <span data-tex="P"></span> and <span data-tex="Q"></span> is simply the
-    root-mean-square distance each point of your body would have to travel to get from one
-    to the other:
+    The explorer lets you look for more of these pairs. Pick any two poses on the map and
+    compare them in two ways:
   </p>
-  <div data-tex="d(P, Q)^2 \;=\; \frac{1}{L}\int_T \|x_P(s) - x_Q(s)\|^2\,ds."></div>
+  <ul>
+    <li>
+      <strong>On the mat</strong> compares poses as you practice them. Staff with raised arms
+      and Downward Dog are very different here, because one is upright and the other is upside
+      down.
+    </li>
+    <li>
+      <strong>Shape only</strong> turns one body to line up with the other. Now the same two
+      poses are nearly the same: on average, each part of the body is within about 5 cm of its
+      match.
+    </li>
+  </ul>
   <p>
-    The explorer shows this distance as a <strong>percent difference</strong>: it is divided by
-    the largest distance between any two poses on the map with gravity included, Upward Salute
-    and Handstand at <span data-tex="1.29\text{ m}"></span>. So
-    <span data-tex="0\%"></span> means identical, and <span data-tex="100\%"></span> means as
-    different as that pair.
-  </p>
-  <p>
-    Standing in Mountain Pose on the left side of the mat or the right side gives distance
-    zero, because pelvis translation is removed. Gravity, however, is still present: lying
-    flat in Plank or inverting in Handstand moves every limb far from where it sat while
-    standing upright. That is why the <strong>With gravity</strong> map naturally
-    separates poses into upright, seated, and floor neighborhoods.
+    When two poses are far apart on the mat but close in shape, ask what the floor is doing.
+    Which parts are resting in one pose and lifting in the other? Where did the weight go? The
+    shape is what the poses share. Your answers are what makes them different to practice.
   </p>
 
-  <h2>Forgetting which way is down</h2>
+  <h2>Reading the map</h2>
   <p>
-    Now ask a different question: what if two poses count as the same whenever one is just
-    a rotated copy of the other? Take <strong>Upward Staff</strong> and
-    <strong>Downward Dog</strong>. Both bend the hips near a right angle and reach both
-    arms straight overhead. Only gravity distinguishes them—and the same is true of
-    <strong>Upward Salute</strong> and <strong>Handstand</strong> (<span
-      data-tex="180^\circ"
-    ></span>
-    apart), or <strong>Mountain</strong> and <strong>Locust</strong> (<span
-      data-tex="93^\circ"
-    ></span>
-    apart).
+    Each dot is a pose, and dots that sit close together are poses that look alike. Left,
+    right, up and down have no meaning of their own; only closeness does. A flat map cannot
+    show every distance perfectly, so trust the comparison below the figures over the map when
+    they disagree.
   </p>
   <p>
-    Mathematically, we take the quotient space
-    <span data-tex="\mathcal{P}/SO(3)"></span>, gluing together poses that differ by a
-    rigid rotation <span data-tex="g \in SO(3)"></span> and shift
-    <span data-tex="c \in \mathbb{R}^3"></span>. The distance between two body shapes is
-    the smallest gap you can achieve after turning one pose freely in 3D to best match the
-    other:
-  </p>
-  <div data-tex="d_{\mathcal{P}/SO(3)}(P, Q)^2 \;=\; \min_{g \in SO(3),\, c \in \mathbb{R}^3}\;\frac{1}{L}\int_T \|g\,x_Q(s) + c - x_P(s)\|^2\,ds."></div>
-  <p>
-    This is a classical Procrustes problem: centering both poses at their body-length
-    centroids yields the optimal shift, and the optimal rotation
-    <span data-tex="g^* \in SO(3)"></span> has an exact closed-form solution via a
-    <span data-tex="4\times 4"></span> quaternion eigenproblem. When you click
-    <strong>Ignore whole-body rotation</strong>, the teal figure literally rotates by that
-    exact <span data-tex="g^*"></span> and glides onto the magenta figure—so
-    <strong>Downward Dog</strong> flips upright and lands within
-    <span data-tex="5\text{ cm}"></span> of <strong>Upward Staff</strong> on average: a
-    <span data-tex="4\%"></span> difference, down from <span data-tex="91\%"></span>.
+    <strong>On the mat</strong>, the groups are familiar from any class: mostly standing poses
+    together, seated poses together, and poses on the hands or belly together. Switch to
+    <strong>Shape only</strong> and they regroup. Handstand joins Upward Salute, and Locust
+    joins Mountain.
   </p>
   <p>
-    Watch what happens to the clusters on the map at the same time. With gravity included,
-    similarity clustering discovers <em>where you are relative to the floor</em> (standing,
-    seated, horizontal). Modulo <span data-tex="SO(3)"></span>, gravity vanishes and the
-    clusters reorganize around <em>intrinsic body shape</em>: straight lines (Mountain,
-    Locust, Plank), arms overhead (Upward Salute, Handstand, Downward Dog, Upward Staff),
-    open wide stances (Warrior II, Star, Half Moon), and compact folds (Staff, Boat, Easy
-    Seat).
+    Some neighbors will look wrong to you. Warrior II sits close to Star, although the bent
+    front knee is the heart of the pose. The map sees where the whole body is, so one bent knee
+    counts for little when the arms, trunk and back leg barely move. It also treats the right
+    and left sides of a pose as two shapes, where a teacher sees one pose done twice.
   </p>
 
-  <h2>A flow as a curve</h2>
+  <h2>Following a flow</h2>
   <p>
-    Once a pose is a point, a moving body traces a curve
-    <span data-tex="\gamma : [0, \tau] \to \mathcal{P}"></span> through pose space. A Sun
-    Salutation starts and finishes in Mountain Pose, drawing a closed loop. (The
-    flows here are idealized, choreographed from key poses.) Its total arc length
-  </p>
-  <div data-tex="\mathcal{L}(\gamma) \;=\; \int_0^\tau \|\dot{\gamma}(t)\|\,dt"></div>
-  <p>
-    depends only on the geometry of the path, not on how fast you move. Practice the
-    same flow at double speed and you finish in half the time, having traveled the exact same
-    distance through pose space.
+    If each pose is a place on the map, a flow is a walk between them. A Sun Salutation starts
+    and ends in Mountain, so its path is a loop. The figure moves at an even, simplified pace;
+    in practice your breath sets the timing, and the last Downward Dog is often held for five
+    breaths.
   </p>
   <p>
-    The nicest surprise happens when you play <strong>Sun Salutation A</strong> and choose
-    <strong>Ignore whole-body rotation</strong>. With gravity included, <strong>Low
-    plank</strong> sits near the far edge, <span data-tex="0.65\text{ m}"></span> away
-    from Mountain. Quotient out whole-body rotation and <strong>Low plank</strong> pulls
-    straight back to within <span data-tex="0.17\text{ m}"></span> of Start (an
-    <span data-tex="86^\circ"></span> pitch), so the path doubles back on
-    itself. Halfway through a Sun
-    Salutation, your body quietly revisits Mountain Pose—just lying sideways in
-    gravity—separating the descent to plank from the return through backbend and Downward
-    Dog.
+    Play <strong>Sun Salutation A</strong> and choose <strong>Shape only</strong>. Low Plank,
+    which was far from Mountain on the mat, moves close to it. The long line you set up while
+    standing is much the same line you need in Low Plank, only now your arms bend and hold you
+    just above the floor. The cue carries over. The effort does not.
   </p>
   <p>
-    <strong>Sun Salutation B</strong> adds Chair and Warrior I, and shows both what rotation can
-    undo and what it cannot. Chair and Down dog are <span data-tex="0.91\text{ m}"></span> apart
-    with gravity but only <span data-tex="0.15\text{ m}"></span> without it: both fold at the
-    hips and reach the arms overhead. Warrior I on the right and on the left are the same
-    pose reflected in a mirror, yet they stay <span data-tex="0.24\text{ m}"></span> apart. A
-    reflection is not a rotation, so <span data-tex="SO(3)"></span> cannot carry one onto the
-    other, any more than turning a left shoe over makes it a right one.
+    In <strong>Sun Salutation B</strong>, look at Chair and Downward Dog. One is upright with
+    bent knees and the other is upside down, but both fold at the hips and reach the arms
+    overhead, and by shape alone they are close.
   </p>
+  <p>
+    I made this out of a background in both yoga and mathematics. If you teach, I hope it
+    gives you a pair of poses you had not thought to put side by side.
+  </p>
+
+  <details class="yp-curious">
+    <summary>For the curious: the math</summary>
+    <p>
+      Picture the body as a branching tree <span data-tex="T"></span> of total length
+      <span data-tex="L"></span>, running along the spine, neck, arms and legs. In a pose
+      <span data-tex="P"></span>, each point <span data-tex="s \in T"></span> has a position
+      <span data-tex="x_P(s) \in \mathbb{R}^3"></span> measured from the pelvis. The
+      <strong>On the mat</strong> distance between two poses is the root-mean-square distance
+      between matching points:
+    </p>
+    <div data-tex="d(P, Q)^2 \;=\; \frac{1}{L}\int_T \|x_P(s) - x_Q(s)\|^2\,ds."></div>
+    <p>
+      This makes each pose a point in a high-dimensional space
+      <span data-tex="\mathcal{P}"></span>. <strong>Shape only</strong> treats two poses as the
+      same when a rotation <span data-tex="g \in SO(3)"></span> and a shift
+      <span data-tex="c \in \mathbb{R}^3"></span> carry one onto the other. That is distance in
+      the quotient space <span data-tex="\mathcal{P}/SO(3)"></span>:
+    </p>
+    <div data-tex="d_{\mathcal{P}/SO(3)}(P, Q)^2 \;=\; \min_{g \in SO(3),\, c \in \mathbb{R}^3}\;\frac{1}{L}\int_T \|g\,x_Q(s) + c - x_P(s)\|^2\,ds."></div>
+    <p>
+      This is a classical Procrustes problem. Matching the centroids gives the best shift, and a
+      <span data-tex="4\times 4"></span> quaternion eigenproblem gives the best rotation exactly.
+      For Staff with raised arms and Downward Dog it is a turn of
+      <span data-tex="132^\circ"></span>, and the teal figure makes that very turn.
+    </p>
+    <p>
+      Percentages divide by the largest <strong>On the mat</strong> distance between any two
+      poses here, <span data-tex="1.29\text{ m}"></span> between Upward Salute and Handstand.
+      Staff with raised arms and Downward Dog go from <span data-tex="91\%"></span> to
+      <span data-tex="4\%"></span>, Mountain and Low Plank from <span data-tex="51\%"></span> to
+      <span data-tex="13\%"></span>, and Chair and Downward Dog from
+      <span data-tex="71\%"></span> to <span data-tex="12\%"></span>.
+    </p>
+    <p>
+      Right and left Warrior I stay <span data-tex="19\%"></span> apart even by shape. They are
+      mirror images, and a reflection is not a rotation: turning a left shoe over does not make
+      it a right one.
+    </p>
+    <p>
+      A flow is a curve <span data-tex="\gamma : [0, \tau] \to \mathcal{P}"></span>, and a Sun
+      Salutation is a closed one. Its length
+    </p>
+    <div data-tex="\mathcal{L}(\gamma) \;=\; \int_0^\tau \|\dot{\gamma}(t)\|\,dt"></div>
+    <p>
+      depends on the poses you pass through and not on how fast you move.
+    </p>
+  </details>
 </div>

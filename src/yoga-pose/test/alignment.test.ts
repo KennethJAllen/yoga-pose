@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { Vector3 } from 'three'
-import { poseByName } from '../data'
-import { skeleton } from '../rig'
+import { type Quaternion, Vector3 } from 'three'
+import { catalog, poseByName } from '../data'
+import { flows } from '../flows'
+import { skeleton, type PoseRotations } from '../rig'
 
 // What teachers treat as essential to each pose, checked on the authored models.
 
@@ -18,7 +19,10 @@ function body(name: string) {
   const heel = [L, R].map((k) => at(7 + k, 0, -0.061, -0.05))
   const toe = [L, R].map((k) => at(10 + k, 0, -0.018, 0.054))
   const palm = [L, R].map((k) => at(20 + k, k ? -0.07 : 0.07, 0, 0))
-  return { p, at, facing, heel, toe, palm }
+  const crown = new Vector3(0, 1, 0).applyQuaternion(world[15])
+  const palmFaces = [L, R].map((k) => new Vector3(0, -1, 0).applyQuaternion(world[20 + k]))
+  const fingers = [L, R].map((k) => new Vector3(k ? -1 : 1, 0, 0).applyQuaternion(world[20 + k]))
+  return { p, at, facing, heel, toe, palm, crown, palmFaces, fingers }
 }
 
 /** Distance from a point to the segment between two joints. */
@@ -92,5 +96,71 @@ describe('pose alignment', () => {
 
     const staff = body('Staff')
     expect(Math.abs(staff.palm[L].y - 0.02 - (staff.p[0].y - 0.092))).toBeLessThan(0.03)
+  })
+})
+
+/** Degrees the forearm is turned from neutral: positive toward palm down, negative toward palm up. */
+function forearmTurn(q: PoseRotations, k: number) {
+  const { x, w }: Quaternion = q[20 + k]
+  const turn = (2 * Math.atan2(x, w) * 180) / Math.PI
+  return turn > 180 ? turn - 360 : turn < -180 ? turn + 360 : turn
+}
+
+describe('rotation along the limbs', () => {
+  it('turns each forearm no further than a forearm can turn', () => {
+    for (const { name, q } of catalog) {
+      for (const k of [L, R]) expect(Math.abs(forearmTurn(q, k)), name).toBeLessThan(90)
+    }
+    for (const { name, frames } of flows) {
+      for (const { q, time } of frames) {
+        for (const k of [L, R]) expect(Math.abs(forearmTurn(q, k)), `${name} at ${time}`).toBeLessThan(95)
+      }
+    }
+  })
+
+  it('bends each elbow as a hinge, toward the inner elbow', () => {
+    for (const { name, q } of catalog) {
+      for (const k of [L, R]) {
+        const elbow = q[18 + k]
+        expect(Math.hypot(elbow.x, elbow.z), name).toBeCloseTo(0, 6)
+        expect(elbow.y * elbow.w * (k ? 1 : -1), name).toBeGreaterThan(-1e-6)
+      }
+    }
+  })
+
+  it('faces the palms toward each other when the arms reach up', () => {
+    for (const name of ['Upward Salute', 'Chair', 'Warrior I', 'Staff, Arms Up', 'Seated Salute', 'Warrior III']) {
+      const { palmFaces } = body(name)
+      expect(palmFaces[L].x, name).toBeLessThan(-0.95)
+      expect(palmFaces[R].x, name).toBeGreaterThan(0.95)
+    }
+  })
+
+  it('presses the palms down with the fingers forward when the hands bear weight', () => {
+    for (const name of ['Downward Dog', 'Handstand', 'Tabletop', 'Plank', 'Cobra', 'Staff']) {
+      const { palmFaces, fingers } = body(name)
+      for (const k of [L, R]) {
+        expect(palmFaces[k].y, name).toBeCloseTo(-1, 3)
+        expect(fingers[k].z, name).toBeCloseTo(1, 3)
+      }
+    }
+  })
+
+  it('presses the palms together in Tree, and rests them on the legs when seated', () => {
+    const tree = body('Tree')
+    expect(tree.palm[L].distanceTo(tree.palm[R])).toBeLessThan(0.06)
+    expect(tree.palmFaces[L].x).toBeLessThan(-0.95)
+    for (const name of ['Easy Seat', 'Thunderbolt']) {
+      const { p, palm } = body(name)
+      expect(toBone(palm[L], p[1], p[4]), name).toBeLessThan(0.09)
+    }
+  })
+
+  it('looks up in Triangle and Half Moon with the head in line with the spine', () => {
+    for (const name of ['Triangle', 'Half Moon']) {
+      const { p, crown, facing } = body(name)
+      expect(facing(15).y, name).toBeGreaterThan(0.6)
+      expect(degrees(crown, p[12].clone().sub(p[9])), name).toBeLessThan(25)
+    }
   })
 })

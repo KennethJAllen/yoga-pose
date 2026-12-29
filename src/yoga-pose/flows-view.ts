@@ -1,3 +1,4 @@
+import { sanskrit } from './data'
 import { TONES, thumbnail } from './figure'
 import { flows, type Flow } from './flows'
 import type { FlowMetric } from './geometry'
@@ -13,7 +14,10 @@ const TEMPLATE = `
 
 <div class="yp-duet">
   <div class="yp-card">
-    <div class="yp-card-head"><span class="yp-label yp-flow-name"></span></div>
+    <div class="yp-card-head yp-cue">
+      <span class="yp-label"><span></span><small></small></span>
+      <span class="yp-breath"></span>
+    </div>
     <div class="yp-viewer"></div>
     <div class="yp-card-foot">
       <span>Drag to rotate</span>
@@ -23,10 +27,10 @@ const TEMPLATE = `
 
   <div class="yp-card">
     <div class="yp-card-head">
-      <span class="yp-label">Path through pose space</span>
+      <span class="yp-label">Path of the flow</span>
     </div>
     <div class="yp-path"></div>
-    <div class="yp-card-foot"><span>Drag along the path, or click a pose</span></div>
+    <div class="yp-card-foot"><span>Closer means more alike. Drag along the path, or choose a pose.</span></div>
   </div>
 </div>
 
@@ -74,7 +78,9 @@ export function createFlowsView(root: HTMLElement): FlowsView {
     tile.className = 'yp-tile'
     const still = document.createElement('i')
     still.append(thumbnail(f.frames.find((x) => x.landmark === f.cover)!.q, TONES.rose, 72, 60))
-    tile.append(still, f.name)
+    const original = document.createElement('small')
+    original.textContent = f.sanskrit
+    tile.append(still, f.name, original)
     tile.addEventListener('click', () => choose(f))
     return tile
   })
@@ -91,6 +97,10 @@ export function createFlowsView(root: HTMLElement): FlowsView {
     dancer.position(pose, a.root.clone().lerp(b.root, s))
     trace.update(index)
     const time = a.time + (b.time - a.time) * s
+    const cue = flow.cues.filter((c) => c.time <= time).at(-1)!
+    q('.yp-cue .yp-label span').textContent = cue.pose
+    q('.yp-cue small').textContent = sanskrit(cue.pose)
+    q('.yp-breath').textContent = cue.breath
     q('.yp-clock').textContent = `${time.toFixed(1)} / ${duration().toFixed(1)} s`
   }
 
@@ -132,7 +142,6 @@ export function createFlowsView(root: HTMLElement): FlowsView {
     if (stale) return
     tiles.forEach((tile, i) => tile.setAttribute('aria-pressed', String(flows[i] === flow)))
     trace.load(flow.frames, metric)
-    q('.yp-flow-name').textContent = flow.name
     q('.yp-caption').textContent = flow.caption[metric]
     display(current)
   }

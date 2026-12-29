@@ -13,13 +13,23 @@ export interface FlowFrame {
   root: Vector3
 }
 
+/** What a teacher would call out, from the moment the body starts to move. */
+export interface Cue {
+  time: number
+  /** The pose being entered, or the step being taken. */
+  pose: string
+  breath: string
+}
+
 export interface Flow {
   name: string
+  sanskrit: string
   /** Landmark pictured in the flow picker. */
   cover: string
-  /** What to notice on the path, with gravity and modulo rotation. */
+  /** What to notice on the path, on the mat and by shape only. */
   caption: Readonly<Record<FlowMetric, string>>
   frames: readonly FlowFrame[]
+  cues: readonly Cue[]
 }
 
 const mountain = { pelvis: [0, 0.925], spine: [0, 0, 0], feet: [FRONT, FRONT], arms: 4 } as const
@@ -52,85 +62,122 @@ const warrior = (front: 'left' | 'right') =>
 
 const plank = { pelvis: [-0.154, 0.44], spine: [73, 73, 62], ...back(67) } as const
 const lowPlank = { pelvis: [-0.055, 0.235], spine: [87, 87, 68], ...back(86) } as const
-const backbend = { pelvis: [0.02, 0.22], spine: [60, 0, -22], ...back(108) } as const
+const upwardDog = { pelvis: [0.02, 0.22], spine: [60, 0, -22], ...back(108) } as const
 const downDog = { pelvis: [-0.53, 0.74], spine: [124, 131, 142], ...back(14) } as const
 
 /** A pose, the seconds taken to move into it, and the seconds it is then held. */
-type Step = Omit<Key, 't'> & { over: number; hold?: number }
+type Step = Omit<Key, 't'> & {
+  over: number
+  hold?: number
+  breath: 'Inhale' | 'Exhale'
+  /** What to call a step on the way to a pose, which is not labelled on the path. */
+  via?: string
+  /** What to call out while the pose is held, if it is more than a pause. */
+  stay?: string
+}
 
 function timed(steps: readonly Step[]): Key[] {
   let t = 0
-  return steps.flatMap(({ over, hold = 0, name, ...pose }) => {
+  return steps.flatMap(({ over, hold = 0, name, breath: _, via: __, stay: ___, ...pose }) => {
     const arrive = (t += over)
     t += hold
     return hold ? [{ ...pose, name, t: arrive }, { ...pose, t }] : [{ ...pose, name, t }]
   })
 }
 
-/** Down through Low plank and Backbend to Down dog, from hands and feet. */
-const vinyasa: readonly Step[] = [
-  { over: 1.2, ...plank },
-  { over: 1.4, hold: 0.3, name: 'Low plank', ...lowPlank },
-  { over: 1.7, hold: 0.5, name: 'Backbend', ...backbend },
-  { over: 1.8, hold: 1.2, name: 'Down dog', ...downDog },
+function called(steps: readonly Step[]): Cue[] {
+  let t = 0
+  return steps.flatMap(({ over, hold = 0, name, via, breath, stay }) => {
+    const pose = name ?? via ?? ''
+    const start = t
+    const arrive = start + over
+    t = arrive + hold
+    return stay ? [{ time: start, pose, breath }, { time: arrive, pose, breath: stay }] : [{ time: start, pose, breath }]
+  })
+}
+
+const flowOf = (steps: readonly Step[]) => ({ frames: choreograph(timed(steps)), cues: called(steps) })
+
+const opening: Step = { over: 0, hold: 0.5, name: 'Mountain', breath: 'Exhale', ...mountain }
+const closing: Step = { over: 1.9, hold: 0.5, name: 'Mountain', breath: 'Exhale', ...mountain }
+
+/** Forward Fold, Half Lift, and a step back to the hands. */
+const stepBack: readonly Step[] = [
+  { over: 2.1, hold: 0.4, name: 'Forward Fold', breath: 'Exhale', ...fold },
+  { over: 1.5, hold: 0.4, name: 'Half Lift', breath: 'Inhale', ...halfLift },
+  { over: 1.8, via: 'Step back', breath: 'Exhale', ...lunge('left') },
 ]
+const stepForward: readonly Step[] = [
+  { over: 1.4, via: 'Step forward', breath: 'Inhale', ...lunge('left') },
+  { over: 1.8, hold: 0.4, name: 'Half Lift', breath: 'Inhale', ...halfLift },
+  { over: 1.5, hold: 0.4, name: 'Forward Fold', breath: 'Exhale', ...fold },
+]
+
+/** Down through Low Plank and Upward Dog to Downward Dog, from hands and feet. */
+const vinyasa: readonly Step[] = [
+  { over: 1.2, via: 'Plank', breath: 'Exhale', ...plank },
+  { over: 1.4, hold: 0.3, name: 'Low Plank', breath: 'Exhale', ...lowPlank },
+  { over: 1.7, hold: 0.5, name: 'Upward Dog', breath: 'Inhale', ...upwardDog },
+  { over: 1.8, hold: 0.6, name: 'Downward Dog', breath: 'Exhale', ...downDog },
+]
+/** The last Downward Dog is the one to rest in: five breaths in practice, a few seconds here. */
+const vinyasaAndStay: readonly Step[] = vinyasa.map((step) =>
+  step.name === 'Downward Dog' ? { ...step, hold: 3, stay: 'Stay for five breaths' } : step,
+)
 
 // To add a flow, list its steps and give it an entry in `flows`.
 const sunSalutationA: readonly Step[] = [
-  { over: 0, hold: 0.5, ...mountain },
-  { over: 1.9, hold: 0.5, name: 'Reach', ...reach },
-  { over: 2.1, hold: 0.4, name: 'Fold', ...fold },
-  { over: 1.3, ...lunge('left') },
-  ...vinyasa,
-  { over: 1.4, ...lunge('left') },
-  { over: 1.4, hold: 0.4, name: 'Fold', ...fold },
-  { over: 2.1, hold: 0.5, name: 'Reach', ...reach },
-  { over: 1.9, hold: 0.5, ...mountain },
+  opening,
+  { over: 1.9, hold: 0.5, name: 'Upward Salute', breath: 'Inhale', ...reach },
+  ...stepBack,
+  ...vinyasaAndStay,
+  ...stepForward,
+  { over: 2.1, hold: 0.5, name: 'Upward Salute', breath: 'Inhale', ...reach },
+  closing,
 ]
 
 const warriorSide = (front: 'left' | 'right'): readonly Step[] => [
-  { over: 1.4, ...lunge(front) },
-  { over: 2.2, hold: 1, name: `Warrior I, ${front}`, ...warrior(front) },
-  { over: 2.2, ...lunge(front) },
-  ...vinyasa,
+  { over: 1.4, via: 'Step forward', breath: 'Inhale', ...lunge(front) },
+  { over: 2.2, hold: 1, name: `Warrior I, ${front}`, breath: 'Inhale', ...warrior(front) },
+  { over: 2.2, via: 'Hands to the mat', breath: 'Exhale', ...lunge(front) },
 ]
 
 const sunSalutationB: readonly Step[] = [
-  { over: 0, hold: 0.5, ...mountain },
-  { over: 1.9, hold: 0.6, name: 'Chair', ...chair },
-  { over: 2.1, hold: 0.4, name: 'Fold', ...fold },
-  { over: 1.5, hold: 0.4, name: 'Half lift', ...halfLift },
-  { over: 1.8, ...lunge('left') },
+  opening,
+  { over: 1.9, hold: 0.6, name: 'Chair', breath: 'Inhale', ...chair },
+  ...stepBack,
   ...vinyasa,
   ...warriorSide('right'),
+  ...vinyasa,
   ...warriorSide('left'),
-  { over: 1.4, ...lunge('left') },
-  { over: 1.8, hold: 0.4, name: 'Half lift', ...halfLift },
-  { over: 1.5, hold: 0.4, name: 'Fold', ...fold },
-  { over: 2.1, hold: 0.6, name: 'Chair', ...chair },
-  { over: 1.9, hold: 0.5, ...mountain },
+  ...vinyasaAndStay,
+  ...stepForward,
+  { over: 2.1, hold: 0.6, name: 'Chair', breath: 'Inhale', ...chair },
+  closing,
 ]
 
 export const flows: readonly Flow[] = [
   {
     name: 'Sun Salutation A',
-    cover: 'Down dog',
+    sanskrit: 'Surya Namaskar A',
+    cover: 'Downward Dog',
     caption: {
       position:
-        'Every moment is a point on the curve. The flow ends where it began, so the curve closes into a loop.',
-      shape: 'Low plank folds back near Start: with rotation ignored, it is almost Mountain Pose lying down.',
+        'Every point on the line is a moment in the flow. You finish where you began, in Mountain, so the line closes into a loop.',
+      shape:
+        'Low Plank now lands near Mountain: one long line from head to heels. The shape is close; the work is not, because here your arms hold you off the floor.',
     },
-    frames: choreograph(timed(sunSalutationA)),
+    ...flowOf(sunSalutationA),
   },
   {
     name: 'Sun Salutation B',
+    sanskrit: 'Surya Namaskar B',
     cover: 'Warrior I, right',
     caption: {
-      position:
-        'Down dog is the hub: the path leaves it for each Warrior in turn. The two look stacked only because the map is flat; as poses they are far apart.',
+      position: 'Downward Dog is the hub: the flow sets out from it to each Warrior and comes back.',
       shape:
-        'Chair lands close to Down dog. The two Warriors stay apart: they are mirror images, which no rotation can match.',
+        'Chair now lands close to Downward Dog: both fold at the hips and reach the arms overhead. Right and left Warrior I are the same pose to a teacher, but this map counts each side separately.',
     },
-    frames: choreograph(timed(sunSalutationB)),
+    ...flowOf(sunSalutationB),
   },
 ]

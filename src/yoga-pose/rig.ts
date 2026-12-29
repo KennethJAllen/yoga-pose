@@ -76,26 +76,52 @@ export function skeleton(q: PoseRotations): SkeletonState {
 export type Vec3Tuple = readonly [number, number, number]
 export type EulerTuple = readonly number[]
 
-export interface PoseSpec {
-  base?: EulerTuple
-  torso?: EulerTuple
-  head?: EulerTuple
-  legs?: readonly [readonly Vec3Tuple[], readonly Vec3Tuple[]]
-  arms?: readonly [readonly Vec3Tuple[], readonly Vec3Tuple[]]
-  feet?: readonly [EulerTuple?, EulerTuple?]
-  ankleFlex?: readonly [(number | null)?, (number | null)?]
-  hands?: readonly [EulerTuple?, EulerTuple?]
+export interface Hand {
+  /** Direction the palm faces. */
+  palm: Vec3Tuple
+  /** Direction the fingers point, if the wrist is bent; otherwise they follow the forearm. */
+  fingers?: Vec3Tuple
 }
 
-function rotation([pitch = 0, yaw = 0, roll = 0]: EulerTuple = []): Quaternion {
+/** Directions are in world coordinates, and pairs are left then right. */
+export interface PoseSpec {
+  /** Pitch, yaw and roll of the pelvis, and of the chest if it differs. */
+  base?: EulerTuple
+  torso?: EulerTuple
+  /** Nod, then turn about the neck, then tilt with the trunk. */
+  head?: EulerTuple
+  legs?: readonly [readonly Vec3Tuple[], readonly Vec3Tuple[]]
+  /** Upper arm, and forearm if the elbow is bent. */
+  arms?: readonly [readonly Vec3Tuple[], readonly Vec3Tuple[]]
+  /**
+   * Direction the inner elbow faces when the arm is straight. By default the forearm is neither
+   * pronated nor supinated, so it follows from the palm. A bent elbow always faces its bend.
+   */
+  elbows?: readonly [Vec3Tuple, Vec3Tuple]
+  /** By default the palms face in, toward the body. */
+  hands?: readonly [Hand, Hand]
+  feet?: readonly [EulerTuple?, EulerTuple?]
+  ankleFlex?: readonly [(number | null)?, (number | null)?]
+}
+
+function rotation([pitch = 0, yaw = 0, roll = 0]: EulerTuple = [], order: 'YXZ' | 'ZYX' = 'YXZ'): Quaternion {
   return new Quaternion().setFromEuler(
     new Euler(
       MathUtils.degToRad(pitch),
       MathUtils.degToRad(yaw),
       MathUtils.degToRad(roll),
-      'YXZ',
+      order,
     ),
   )
+}
+
+/** The rotation taking X to `x` and Z to `z`, once `z` is made square to `x`. */
+function frameOf(x: Vector3, z: Vector3): Quaternion {
+  const front = z.clone().addScaledVector(x, -z.dot(x))
+  if (front.lengthSq() < 1e-4) throw new Error('A limb cannot face along its own length')
+  front.normalize()
+  const up = new Vector3().crossVectors(front, x)
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, up, front))
 }
 
 // Specify limb directions in world coordinates; solve back into parent-relative quaternions.
@@ -105,9 +131,10 @@ export function buildPose({
   head,
   legs,
   arms,
+  elbows,
+  hands,
   feet,
   ankleFlex,
-  hands,
 }: PoseSpec): Quaternion[] {
   const q = names.map(() => new Quaternion())
   const root = (q[0] = rotation(base))
@@ -115,8 +142,9 @@ export function buildPose({
   const bend = new Quaternion().slerp(root.clone().invert().multiply(chest), 1 / 3)
   for (const j of [3, 6, 9]) q[j].copy(bend)
   if (head) {
-    q[12].slerp(chest.clone().invert().multiply(rotation(head)), 0.65)
-    q[15].copy(chest).multiply(q[12]).invert().multiply(rotation(head))
+    const skull = rotation(head, 'ZYX')
+    q[12].slerp(chest.clone().invert().multiply(skull), 0.65)
+    q[15].copy(chest).multiply(q[12]).invert().multiply(skull)
   }
 
   function point(j: number, child: number, frame: Quaternion, dir: Vec3Tuple): Quaternion {
@@ -161,9 +189,24 @@ export function buildPose({
     const armSpec = arms?.[k]
     const upper: Vec3Tuple = armSpec?.[0] ?? [s * 0.12, -1, 0]
     const lower: Vec3Tuple = armSpec?.[1] ?? upper
-    const shoulder = point(16 + k, 18 + k, chest, upper)
-    const elbow = point(18 + k, 20 + k, shoulder, lower)
-    if (hands?.[k]) q[20 + k].copy(elbow).invert().multiply(rotation(hands[k]))
+    const upperArm = new Vector3(...upper).normalize()
+    const forearm = new Vector3(...lower).normalize()
+    const palm = new Vector3(...(hands?.[k].palm ?? [-s, 0, 0]))
+    // At rest the arm points out along X, palm down and inner elbow forward along Z.
+    const outward = (bone: Vector3) => bone.clone().multiplyScalar(s)
+    const bent = new Vector3().crossVectors(upperArm, forearm).lengthSq() > 1e-6
+    const inner = bent
+      ? forearm
+      : elbows
+        ? new Vector3(...elbows[k])
+        : new Vector3().crossVectors(palm, outward(upperArm))
+    const shoulder = frameOf(outward(upperArm), inner)
+    q[16 + k].copy(chest).invert().multiply(shoulder)
+    // The elbow is a hinge, so any turn of the forearm shows at the hand.
+    q[18 + k].setFromAxisAngle(new Vector3(0, -s, 0), bent ? upperArm.angleTo(forearm) : 0)
+    const fingers = outward(new Vector3(...(hands?.[k].fingers ?? lower)).normalize())
+    const wrist = frameOf(fingers, new Vector3().crossVectors(palm, fingers))
+    q[20 + k].copy(shoulder).multiply(q[18 + k]).invert().multiply(wrist)
   }
   return q
 }

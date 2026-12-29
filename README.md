@@ -40,11 +40,13 @@ In [geometry.ts](src/yoga-pose/geometry.ts), aligning the body-length centroids
 reduces this to a closed-form Procrustes problem solved via Horn's $4\times 4$
 quaternion eigenproblem.
 
-The explorer shows both distances as a percent difference, dividing each by the largest
+The page is written for yoga practitioners, so it calls the two distances *On the mat* and
+*Shape only* and keeps the formulas in a closed section at the end. It shows both in words and as
+a percent difference, dividing each by the largest
 gravity-aware distance in the catalog (Upward Salute ↔ Handstand, `1.29 m`). In metres,
 under $\mathcal{P}/SO(3)$:
 
-- **Upward Staff ↔ Downward Dog** collapses from `1.18 m` to `0.05 m` (`132°` rotation).
+- **Staff, Arms Up ↔ Downward Dog** collapses from `1.18 m` to `0.05 m` (`132°` rotation).
 - **Handstand ↔ Upward Salute** collapses from `1.29 m` to `0.04 m` (`180°` flip).
 - **Mountain ↔ Locust** collapses from `0.69 m` to `0.09 m` (`93°` tilt).
 - Deterministic Ward clustering on the exact pairwise distance matrix
@@ -53,10 +55,10 @@ under $\mathcal{P}/SO(3)$:
 
 A Sun Salutation traces a closed curve $\gamma: [0,\tau] \to \mathcal{P}$ with
 reparameterization-invariant path length
-$\mathcal{L}(\gamma) = \int_0^\tau \|\dot{\gamma}(t)\|\,dt$, `7.31 m` for Sun Salutation A.
-Projecting it into $\mathcal{P}/SO(3)$ shortens it to `4.65 m` and pulls **Low plank** back
-near **Start** (`0.65 m → 0.17 m`, `86°` pitch), so the path doubles back on itself.
-In Sun Salutation B (`14.67 m → 9.48 m`), **Chair** lands near **Down dog**
+$\mathcal{L}(\gamma) = \int_0^\tau \|\dot{\gamma}(t)\|\,dt$, `7.78 m` for Sun Salutation A.
+Projecting it into $\mathcal{P}/SO(3)$ shortens it to `5.17 m` and pulls **Low Plank** back
+near **Mountain** (`0.65 m → 0.17 m`, `86°` pitch), so the path doubles back on itself.
+In Sun Salutation B (`14.67 m → 9.48 m`), **Chair** lands near **Downward Dog**
 (`0.91 m → 0.15 m`), but the right and left **Warrior I** stay `0.24 m` apart: they are
 mirror images, and $SO(3)$ contains no reflections.
 
@@ -75,8 +77,8 @@ choreographed: key poses set the pelvis, spine and contacts, monotone cubic curv
 them, and two-bone inverse kinematics solves the arms and legs, so planted hands and feet
 stay fixed on the mat ([choreography.ts](src/yoga-pose/choreography.ts)).
 
-To add a flow, list its steps in `flows.ts` and add an entry to `flows`; the picker, path,
-timeline and tests pick it up. The pelvis and feet can turn out, as in Warrior I, but the
+To add a flow, list its steps in `flows.ts`, each with its breath, and add an entry to `flows`; the
+picker, cues, path, timeline and tests pick it up. Sanskrit names are in [data.ts](src/yoga-pose/data.ts). The pelvis and feet can turn out, as in Warrior I, but the
 chest always faces forward, so poses that open sideways, such as Warrior II and Triangle,
 need the solver extended first.
 
