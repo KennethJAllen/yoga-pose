@@ -99,6 +99,7 @@ const SHIN = [[0, 0.045], [0.28, 0.047], [1, 0.026]]
 const UPPER_ARM = [[0, 0.044], [0.4, 0.039], [1, 0.031]]
 const FOREARM = [[0, 0.031], [0.25, 0.032], [1, 0.02]]
 const HAND = [[0, 0.02], [0.45, 0.025], [1, 0.013]]
+const THUMB = [[0, 0.014], [0.5, 0.011], [1, 0.008]]
 // Torso: [fraction pelvis → collar, half-width, half-depth].
 const TORSO = [
   [0, 0.128, 0.092],
@@ -194,6 +195,8 @@ export function buildFigure(q: PoseRotations): Figure {
         blobs: [
           ...bone(elbow, wrist, FOREARM, lowerGap),
           ...bone(wrist, at(20 + k, s * 0.135, 0, 0), HAND, full, 12),
+          // Small, but enough to tell which way the palm faces.
+          ...bone(at(20 + k, s * 0.02, 0, 0.006), at(20 + k, s * 0.066, -0.008, 0.044), THUMB, full, 8),
         ],
       },
     )
