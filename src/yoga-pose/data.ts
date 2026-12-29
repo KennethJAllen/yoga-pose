@@ -50,7 +50,6 @@ const both = (...vectors: Vec3Tuple[]): [Vec3Tuple[], Vec3Tuple[]] => [
 ]
 
 const up = both([0.1, 1, 0])
-const wide = both([1, 0, 0])
 const forward = both([0, 0, 1])
 
 /** Both hands alike, given for the left. */
@@ -69,6 +68,8 @@ const palmsDown = mirrored([0, -1, 0])
 const planted = mirrored([0, -1, 0], [0, 0, 1])
 // Arms overhead turn out from the shoulder: the inner elbows face each other and behind the chest.
 const overhead = { arms: up, elbows: pair([-0.5, 0, -0.87]), hands: palmsIn }
+/** Palms down with the inner elbows turned up, so the shoulders turn out as the forearms turn in. */
+const outstretched = { arms: both([1, 0, 0]), elbows: pair([0, 0.87, 0.5]), hands: palmsDown }
 const prayer = {
   arms: both([0.076, -0.939, 0.334], [-0.799, 0.541, 0.264]),
   hands: mirrored([-1, 0, 0], [0, 1, 0.1]),
@@ -125,7 +126,8 @@ const support = { arms: both([0, -1, 0]), elbows: pair([-0.5, 0, 0.87]), hands: 
 
 const poseSpecs: Record<PoseFamily, Record<string, AuthoredPose>> = {
   Standing: {
-    Mountain: { hands: palmsIn },
+    // Palms forward, which opens the front of the shoulders.
+    Mountain: { elbows: pair([0.5, 0, 0.87]), hands: mirrored([0, 0, 1]) },
     'Upward Salute': { ...overhead, head: [-18] },
     Chair: {
       base: [26],
@@ -136,7 +138,7 @@ const poseSpecs: Record<PoseFamily, Record<string, AuthoredPose>> = {
       head: [0],
     },
     'Warrior I': { ...lunge, ...overhead, head: [-16] },
-    'Warrior II': { ...stance, arms: wide, hands: palmsDown, head: [0, 76] },
+    'Warrior II': { ...stance, ...outstretched, head: [0, 76] },
     'Reverse Warrior': {
       ...stance,
       torso: [0, 0, 31],
@@ -165,15 +167,15 @@ const poseSpecs: Record<PoseFamily, Record<string, AuthoredPose>> = {
       // The top hip rolls slightly toward the floor; the chest stays open to the side.
       base: [20, 0, -65],
       torso: [0, 0, -76],
-      arms: [[[0.2, -1, 0.07]], [[0, 1, 0]]],
-      elbows: [[0, 0, 1], raised.elbow],
-      // The lower hand rests lightly at the ankle.
-      hands: [{ palm: [0, -1, 0], fingers: [1, 0, 0] }, raised.hand],
+      arms: [[[0.3, -1, 0.07]], [[0, 1, 0]]],
+      elbows: [[-0.7, 0, 0.7], raised.elbow],
+      // The lower hand holds the front of the ankle.
+      hands: [{ palm: [0, 0, -1], fingers: [0.6, -0.8, 0] }, raised.hand],
       head: [0, -65, -76],
     },
     Star: {
+      ...outstretched,
       arms: both([1, 0.32, 0]),
-      hands: palmsDown,
       legs: both([0.58, -0.82, 0]),
       feet: [
         [0, 28],
@@ -214,7 +216,8 @@ const poseSpecs: Record<PoseFamily, Record<string, AuthoredPose>> = {
       hands: [{ palm: [-1, 0, 0] }, raised.hand],
       feet: [[0, 90]],
       ankleFlex: [null, 0],
-      head: [0, -48, -87],
+      // Gaze at the top hand.
+      head: [0, -76, -87],
     },
     'Knee Lift': {
       legs: [
@@ -224,8 +227,7 @@ const poseSpecs: Record<PoseFamily, Record<string, AuthoredPose>> = {
         ],
         [[0, -1, 0]],
       ],
-      arms: wide,
-      hands: palmsDown,
+      ...outstretched,
     },
     Boat: {
       base: [-37],
@@ -324,7 +326,9 @@ const poseSpecs: Record<PoseFamily, Record<string, AuthoredPose>> = {
       torso: [58],
       legs: both([0.04, 0.25, -1]),
       arms: both([0.15, -0.1, -1]),
-      hands: palmsIn,
+      // Palms to the floor: the arms of Mountain, lying down.
+      elbows: pair([0.5, -0.87, 0]),
+      hands: palmsDown,
       ankleFlex: [56, 56],
       head: [41],
     },

@@ -156,6 +156,38 @@ describe('rotation along the limbs', () => {
     }
   })
 
+  it('opens the palms forward in Mountain, in the catalog and in the flows', () => {
+    const poses = [poseByName('Mountain').q, ...flows.flatMap(({ frames }) => [frames[0].q, frames.at(-1)!.q])]
+    for (const q of poses) {
+      const { world } = skeleton(q)
+      for (const k of [L, R]) expect(new Vector3(0, -1, 0).applyQuaternion(world[20 + k]).z).toBeGreaterThan(0.95)
+    }
+  })
+
+  it('turns the palms to the floor in Locust', () => {
+    for (const palm of body('Locust').palmFaces) expect(palm.y).toBeLessThan(-0.95)
+  })
+
+  it('turns the inner elbows up and the palms down when the arms stretch wide', () => {
+    for (const name of ['Warrior II', 'Star', 'Knee Lift']) {
+      const { palmFaces, facing } = body(name)
+      for (const k of [L, R]) {
+        expect(palmFaces[k].y, name).toBeLessThan(-0.9)
+        expect(facing(16 + k).y, name).toBeGreaterThan(0.75)
+      }
+    }
+  })
+
+  it('holds the ankle in Triangle with the palm against it', () => {
+    const { p, palm, palmFaces } = body('Triangle')
+    expect(toBone(palm[L], p[4], p[7])).toBeLessThan(0.07)
+    expect(degrees(palmFaces[L], p[7].clone().sub(palm[L]))).toBeLessThan(25)
+  })
+
+  it('gazes at the top hand in Half Moon', () => {
+    expect(body('Half Moon').facing(15).y).toBeGreaterThan(0.95)
+  })
+
   it('looks up in Triangle and Half Moon with the head in line with the spine', () => {
     for (const name of ['Triangle', 'Half Moon']) {
       const { p, crown, facing } = body(name)

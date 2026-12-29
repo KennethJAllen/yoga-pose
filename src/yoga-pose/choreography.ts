@@ -28,6 +28,8 @@ export interface Key {
   feet: readonly [Foot, Foot]
   /** Direction of free arms (0 down, 90 forward, 180 up), or hands planted on the mat. */
   arms: number | 'planted'
+  /** Free palms face in unless they are turned to the front. */
+  palms?: 'forward'
   /** Legs held straight, left and right; other knees bend as needed. */
   straight?: readonly [number, number]
 }
@@ -141,6 +143,7 @@ export function choreograph(keys: readonly Key[]): FlowFrame[] {
   const outAt = [0, 1].map((i) => channel((k) => k.feet[i][2] ?? 0))
   const turnAt = channel((k) => k.turn ?? 0)
   const straightAt = [0, 1].map((i) => channel((k) => k.straight?.[i] ?? 0))
+  const openAt = channel((k) => (k.palms === 'forward' ? 1 : 0))
   const plantedAt = channel((k) => (k.arms === 'planted' ? 1 : 0))
 
   // Arms swing in polar coordinates about the shoulder: angle, reach and sideways offset.
@@ -156,6 +159,7 @@ export function choreograph(keys: readonly Key[]): FlowFrame[] {
   function moment(t: number): { q: PoseRotations; root: Vector3 } {
     const spine = spineAt.map((f) => f(t))
     const planted = plantedAt(t)
+    const open = openAt(t)
     const ankles = sides.map((s, i) => {
       const z = toeAt[i](t)
       // A stepping foot clears the mat in a low arc.
@@ -183,13 +187,14 @@ export function choreograph(keys: readonly Key[]): FlowFrame[] {
       // The swing already ends at the mat; the last stretch only locks the hand in place.
       const target = free.lerp(hand(s), MathUtils.smoothstep(planted, 0.98, 1))
       // The elbow bends square to the arm: back when it hangs, down when it points forward.
+      // It draws in as the palms open, so the shoulder shares the turn with the forearm.
       const { y, z } = target.clone().sub(shoulders[i]).normalize()
-      return reachTo(shoulders[i], target, UPPER_ARM, FOREARM, new Vector3(s * 0.25, -z, y))
+      return reachTo(shoulders[i], target, UPPER_ARM, FOREARM, new Vector3(s * MathUtils.lerp(0.25, -0.58, open), -z, y))
     })
 
-    // Free palms face in and the hand follows the forearm; planted, they press down, fingers forward.
+    // Free palms face in, or forward when open, and the hand follows the forearm; planted, they press down, fingers forward.
     const hands = sides.map((s, i): Hand => ({
-      palm: new Vector3(-s, 0, 0).lerp(new Vector3(0, -1, 0), planted).toArray(),
+      palm: new Vector3(-s, 0, 0).lerp(new Vector3(0, 0, 1), open).lerp(new Vector3(0, -1, 0), planted).toArray(),
       fingers: new Vector3(...arms[i][1]).normalize().lerp(new Vector3(0, 0, 1), planted).toArray(),
     }))
 
