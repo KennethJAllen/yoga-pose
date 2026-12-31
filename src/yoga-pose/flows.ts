@@ -1,6 +1,5 @@
 import type { Vector3 } from 'three'
 import { BACK, FRONT, choreograph, type Foot, type Key } from './choreography'
-import type { FlowMetric } from './geometry'
 import type { PoseRotations } from './rig'
 
 export interface FlowFrame {
@@ -26,8 +25,8 @@ export interface Flow {
   sanskrit: string
   /** Landmark pictured in the flow picker. */
   cover: string
-  /** What to notice on the path, on the mat and by shape only. */
-  caption: Readonly<Record<FlowMetric, string>>
+  /** A movement to follow on the path. */
+  caption: string
   frames: readonly FlowFrame[]
   cues: readonly Cue[]
 }
@@ -41,7 +40,14 @@ const halfLift = { pelvis: [-0.07, 0.915], spine: [78, 88, 72], feet: [FRONT, FR
 const chair = { pelvis: [-0.175, 0.762], spine: [26, 26, 0], feet: [FRONT, FRONT], arms: 156 } as const
 
 const back = (pitch: number) =>
-  ({ feet: [[BACK, pitch], [BACK, pitch]], straight: [1, 1], arms: 'planted' }) as const
+  ({
+    feet: [
+      [BACK, pitch],
+      [BACK, pitch],
+    ],
+    straight: [1, 1],
+    arms: 'planted',
+  }) as const
 
 /** Legs of a split stance, with the back leg straight. */
 const stance = (front: 'left' | 'right', foot: Foot) =>
@@ -81,7 +87,12 @@ function timed(steps: readonly Step[]): Key[] {
   return steps.flatMap(({ over, hold = 0, name, breath: _, via: __, stay: ___, ...pose }) => {
     const arrive = (t += over)
     t += hold
-    return hold ? [{ ...pose, name, t: arrive }, { ...pose, t }] : [{ ...pose, name, t }]
+    return hold
+      ? [
+          { ...pose, name, t: arrive },
+          { ...pose, t },
+        ]
+      : [{ ...pose, name, t }]
   })
 }
 
@@ -92,7 +103,12 @@ function called(steps: readonly Step[]): Cue[] {
     const start = t
     const arrive = start + over
     t = arrive + hold
-    return stay ? [{ time: start, pose, breath }, { time: arrive, pose, breath: stay }] : [{ time: start, pose, breath }]
+    return stay
+      ? [
+          { time: start, pose, breath },
+          { time: arrive, pose, breath: stay },
+        ]
+      : [{ time: start, pose, breath }]
   })
 }
 
@@ -161,23 +177,16 @@ export const flows: readonly Flow[] = [
     name: 'Sun Salutation A',
     sanskrit: 'Surya Namaskar A',
     cover: 'Downward Dog',
-    caption: {
-      position:
-        'Every point on the line is a moment in the flow. You finish where you began, in Mountain, so the line closes into a loop.',
-      shape:
-        'Low Plank now lands near Mountain: one long line from head to heels. The shape is close; the work is not, because here your arms hold you off the floor.',
-    },
+    caption:
+      'Follow the shoulders as the arms rise from Mountain. Watch the dot pause when the palms reach overhead.',
     ...flowOf(sunSalutationA),
   },
   {
     name: 'Sun Salutation B',
     sanskrit: 'Surya Namaskar B',
     cover: 'Warrior I, right',
-    caption: {
-      position: 'Downward Dog is the hub: the flow sets out from it to each Warrior and comes back.',
-      shape:
-        'Chair now lands close to Downward Dog: both fold at the hips and reach the arms overhead. Right and left Warrior I are the same pose to a teacher, but this map counts each side separately.',
-    },
+    caption:
+      'Follow the two visits to Warrior I. The leg that steps forward changes sides, so the two poses land at different points.',
     ...flowOf(sunSalutationB),
   },
 ]

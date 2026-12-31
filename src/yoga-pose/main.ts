@@ -1,81 +1,59 @@
 import './yoga-pose.css'
+import { createBodyView } from './body-view'
 import { createFlowsView } from './flows-view'
-import type { FlowMetric } from './geometry'
-import { createPosesView } from './poses-view'
+import { poseByName } from './data'
+import type { Alignment } from './geometry'
+import { createMapView, createPosesView, initialPair, type Pair } from './poses-view'
 
-const TABS = ['poses', 'flows'] as const
-type Tab = (typeof TABS)[number]
-
-const ABOUT: Record<FlowMetric, string> = {
-  position: 'Poses are compared as you practice them: standing, sitting and upside down all differ.',
-  shape: 'Bodies are turned to line up as closely as possible, so only the outline counts.',
-}
-
-const TEMPLATE = `
-<div class="yp-mode-bar">
-  <div class="yp-segmented" role="group" aria-label="How poses are compared">
-    <button type="button" data-metric="position">On the mat</button>
-    <button type="button" data-metric="shape">Shape only</button>
-  </div>
-  <p class="yp-quiet" aria-live="polite"></p>
-</div>
-
-<div class="yp-tabs" role="tablist" aria-label="Explorer views">
-  <button type="button" class="yp-tab" role="tab" id="yp-tab-poses" aria-controls="yp-panel-poses">Poses</button>
-  <button type="button" class="yp-tab" role="tab" id="yp-tab-flows" aria-controls="yp-panel-flows">Flows</button>
-</div>
-
-<div id="yp-panel-poses" role="tabpanel" aria-labelledby="yp-tab-poses"></div>
-<div id="yp-panel-flows" role="tabpanel" aria-labelledby="yp-tab-flows"></div>
-`
-
-export function mount(root: HTMLElement): () => void {
-  root.classList.add('yp-root')
-  root.innerHTML = TEMPLATE
-  const q = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)!
-
-  const modes = [...root.querySelectorAll<HTMLButtonElement>('.yp-segmented button')]
-  const poses = createPosesView(q('#yp-panel-poses'))
-  const flows = createFlowsView(q('#yp-panel-flows'))
-
-  let metric: FlowMetric | null = null
-  function setMetric(next: FlowMetric) {
-    if (next === metric) return
-    metric = next
-    for (const b of modes) b.setAttribute('aria-pressed', String(b.dataset.metric === metric))
-    q('.yp-mode-bar p').textContent = ABOUT[metric]
-    poses.setMetric(metric)
-    flows.setMetric(metric)
-  }
-
-  function setTab(tab: Tab) {
-    for (const name of TABS) {
-      const button = q(`#yp-tab-${name}`)
-      button.setAttribute('aria-selected', String(name === tab))
-      button.tabIndex = name === tab ? 0 : -1
-      q(`#yp-panel-${name}`).hidden = name !== tab
-    }
-    flows.setActive(tab === 'flows')
-  }
-
-  for (const b of modes) b.addEventListener('click', () => setMetric(b.dataset.metric as FlowMetric))
-  TABS.forEach((name, i) => {
-    const button = q(`#yp-tab-${name}`)
-    button.addEventListener('click', () => setTab(name))
-    button.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-      const other = TABS[1 - i]
-      setTab(other)
-      q(`#yp-tab-${other}`).focus()
-    })
+export function mount(root: HTMLElement) {
+  // Preserve the build-time typeset article for cleanup and a later remount.
+  const original = root.cloneNode(true)
+  const find = (selector: string) => root.querySelector<HTMLElement>(selector)!
+  const disposeBody = createBodyView(find('.yp-body'))
+  let pair = initialPair
+  let alignment: Alignment = 'position'
+  let atlas: ReturnType<typeof createMapView> | undefined
+  let flow: ReturnType<typeof createFlowsView> | undefined
+  const comparison = createPosesView(find('[data-poses]'), choose, (value) => {
+    alignment = value
+    comparison.update(pair, alignment)
   })
-
-  setMetric('position')
-  setTab('poses')
-
+  function choose(next: Pair) {
+    pair = next
+    comparison.update(pair, alignment)
+    atlas?.update(pair)
+  }
+  find('[data-example]').onclick = () => {
+    alignment = 'shape'
+    choose([poseByName('Upward Salute'), poseByName('Handstand')])
+    atlas?.showRotation()
+  }
+  choose(pair)
+  const mapEl = find('[data-map]'),
+    flowEl = find('[data-flow]')
+  const observer = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.target === mapEl && e.isIntersecting) {
+        atlas = createMapView(mapEl, choose)
+        atlas.update(pair)
+        observer.unobserve(mapEl)
+      }
+      if (e.target === flowEl) {
+        if (!flow && e.isIntersecting) {
+          flow = createFlowsView(flowEl)
+        }
+        flow?.setActive(e.isIntersecting)
+      }
+    }
+  })
+  observer.observe(mapEl)
+  observer.observe(flowEl)
   return () => {
-    poses.dispose()
-    flows.dispose()
-    root.replaceChildren()
+    observer.disconnect()
+    disposeBody()
+    atlas?.dispose()
+    comparison.dispose()
+    flow?.dispose()
+    root.replaceChildren(...original.childNodes)
   }
 }

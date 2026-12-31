@@ -1,8 +1,11 @@
 import { sanskrit } from './data'
 import { TONES, thumbnail } from './figure'
 import { flows, type Flow } from './flows'
-import type { FlowMetric } from './geometry'
-import { createTrace } from './trace'
+import { regions } from './geometry'
+import { analyzeFlow, createNarrator, type FlowAnalysis } from './flow-analysis'
+import { movementTones, palette } from './flow-colors'
+import { degrees } from './distances'
+import { createTrace, between } from './trace'
 import { createViewer } from './viewer'
 
 const PLAY = 'M7 4L20 12L7 20Z'
@@ -30,10 +33,16 @@ const TEMPLATE = `
       <span class="yp-label">Path of the flow</span>
     </div>
     <div class="yp-path"></div>
-    <div class="yp-card-foot"><span>Closer means more alike. Drag along the path, or choose a pose.</span></div>
+    <div class="yp-card-foot"><span>Drag along the curve or select a pose to pause there.</span></div>
   </div>
 </div>
 
+<div class="yp-movement">
+  <div class="yp-key" role="group" aria-label="Body regions">
+    ${regions.map((region) => `<span data-region="${region}" style="--region:${palette[region]}">${region}</span>`).join('')}
+  </div>
+  <p data-motion></p>
+</div>
 <div class="yp-card yp-transport">
   <button type="button" class="yp-play">
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path /></svg>
@@ -41,10 +50,14 @@ const TEMPLATE = `
   <div class="yp-timeline"></div>
   <span class="yp-quiet yp-clock"></span>
 </div>
+<div class="yp-readout">
+  <div class="yp-stat"><span>From Mountain</span><strong data-gap></strong></div>
+  <div class="yp-stat"><span>Traveled</span><strong data-travel></strong></div>
+</div>
+
 `
 
 export interface FlowsView {
-  setMetric: (metric: FlowMetric) => void
   /** Flows play, and are measured, only while they are on screen. */
   setActive: (active: boolean) => void
   dispose: () => void
@@ -60,9 +73,11 @@ export function createFlowsView(root: HTMLElement): FlowsView {
   const trace = createTrace(q('.yp-path'), q('.yp-timeline'), seek)
 
   let flow = flows[0]
-  let metric: FlowMetric = 'position'
+  let analysis: FlowAnalysis
+  const explain = createNarrator()
+  const message = q('[data-motion]')
+  const legend = root.querySelectorAll<HTMLElement>('[data-region]')
   let active = false
-  let stale = true
   let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
   /** Playback position, in frames. */
   let current = 0
@@ -94,10 +109,17 @@ export function createFlowsView(root: HTMLElement): FlowsView {
     const [a, b] = [frames[k], frames[Math.min(k + 1, frames.length - 1)]]
     const s = index - k
     const pose = s ? a.q.map((r, j) => r.clone().slerp(b.q[j], s)) : a.q
-    dancer.position(pose, a.root.clone().lerp(b.root, s))
+    const move = analysis.movement[k]
+    const colors = movementTones(move, analysis.movement[k + 1] ?? move, s)
+    dancer.position(pose, a.root.clone().lerp(b.root, s), colors)
     trace.update(index)
+    q('[data-gap]').textContent = degrees(between(analysis.fromStart, index))
+    q('[data-travel]').textContent = degrees(between(analysis.traveled, index))
     const time = a.time + (b.time - a.time) * s
-    const cue = flow.cues.filter((c) => c.time <= time).at(-1)!
+    const caption = explain(move, time, playing)
+    if (message.textContent !== caption) message.textContent = caption
+    for (const item of legend) item.classList.toggle('is-leading', item.dataset.region === move.dominant)
+    const cue = flow.cues.filter((c) => c.time <= time + 1e-8).at(-1)!
     q('.yp-cue .yp-label span').textContent = cue.pose
     q('.yp-cue small').textContent = sanskrit(cue.pose)
     q('.yp-breath').textContent = cue.breath
@@ -134,32 +156,29 @@ export function createFlowsView(root: HTMLElement): FlowsView {
     if (next === flow) return
     flow = next
     current = clock = 0
+    last = null
     load()
   }
 
   function load() {
-    stale = !active
-    if (stale) return
     tiles.forEach((tile, i) => tile.setAttribute('aria-pressed', String(flows[i] === flow)))
-    trace.load(flow.frames, metric)
-    q('.yp-caption').textContent = flow.caption[metric]
+    analysis = analyzeFlow(flow.frames)
+    trace.load(flow.frames, analysis.movement)
+    q('.yp-caption').textContent = flow.caption
     display(current)
   }
 
+  load()
   playButton.addEventListener('click', () => {
     playing = !playing
+    if (!playing) display(current)
     schedule()
   })
   document.addEventListener('visibilitychange', schedule)
 
   return {
-    setMetric(next) {
-      metric = next
-      load()
-    },
     setActive(next) {
       active = next
-      if (active && stale) load()
       schedule()
     },
     dispose() {

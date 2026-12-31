@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
+import type { BodyRegion } from './geometry'
 import { skeleton, type PoseRotations } from './rig'
 
 /**
@@ -17,6 +18,7 @@ interface Blob {
 }
 
 interface Part {
+  region: BodyRegion
   /** Unit vector from the midline out to this limb's side of the body. */
   side?: Vector3
   blobs: Blob[]
@@ -58,7 +60,16 @@ type RGB = readonly [number, number, number]
 const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as RGB
 export function mix(a: string, b: string, t: number): string {
   const [p, q] = [rgb(a), rgb(b)]
-  return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join('')
+  return (
+    '#' +
+    p
+      .map((v, i) =>
+        Math.round(v + (q[i] - v) * t)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  )
 }
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))
@@ -94,12 +105,36 @@ function bone(
 }
 
 // Radii in metres along each bone: [fraction along the bone, radius].
-const THIGH = [[0, 0.076], [0.35, 0.071], [1, 0.045]]
-const SHIN = [[0, 0.045], [0.28, 0.047], [1, 0.026]]
-const UPPER_ARM = [[0, 0.044], [0.4, 0.039], [1, 0.031]]
-const FOREARM = [[0, 0.031], [0.25, 0.032], [1, 0.02]]
-const HAND = [[0, 0.02], [0.45, 0.025], [1, 0.013]]
-const THUMB = [[0, 0.014], [0.5, 0.011], [1, 0.008]]
+const THIGH = [
+  [0, 0.076],
+  [0.35, 0.071],
+  [1, 0.045],
+]
+const SHIN = [
+  [0, 0.045],
+  [0.28, 0.047],
+  [1, 0.026],
+]
+const UPPER_ARM = [
+  [0, 0.044],
+  [0.4, 0.039],
+  [1, 0.031],
+]
+const FOREARM = [
+  [0, 0.031],
+  [0.25, 0.032],
+  [1, 0.02],
+]
+const HAND = [
+  [0, 0.02],
+  [0.45, 0.025],
+  [1, 0.013],
+]
+const THUMB = [
+  [0, 0.014],
+  [0.5, 0.011],
+  [1, 0.008],
+]
 // Torso: [fraction pelvis → collar, half-width, half-depth].
 const TORSO = [
   [0, 0.128, 0.092],
@@ -131,8 +166,7 @@ export function buildFigure(q: PoseRotations): Figure {
     for (const axis of ['x', 'y', 'z'] as const) {
       const [m, n, o, r] = [before[axis], a[axis], b[axis], after[axis]]
       c[axis] =
-        0.5 *
-        (2 * n + (o - m) * s + (2 * m - 5 * n + 4 * o - r) * s * s + (3 * n - m - 3 * o + r) * s ** 3)
+        0.5 * (2 * n + (o - m) * s + (2 * m - 5 * n + 4 * o - r) * s * s + (3 * n - m - 3 * o + r) * s ** 3)
     }
     const frame = frames[k].clone().slerp(frames[k + 1], s)
     const [w, d] = profile(TORSO, t)
@@ -161,8 +195,23 @@ export function buildFigure(q: PoseRotations): Figure {
     gap: 1,
   }
   const parts: Part[] = [
-    { blobs: torso },
-    { blobs: [...bone(p[12], at(15, 0, 0.03, 0), [[0, 0.047], [1, 0.042]], () => 0, 10), skull] },
+    { region: 'Torso', blobs: torso },
+    {
+      region: 'Head',
+      blobs: [
+        ...bone(
+          p[12],
+          at(15, 0, 0.03, 0),
+          [
+            [0, 0.047],
+            [1, 0.042],
+          ],
+          () => 0,
+          10,
+        ),
+        skull,
+      ],
+    },
   ]
 
   // Gaps fade out toward a shared joint, so limbs stay attached but read apart where they cross.
@@ -178,19 +227,63 @@ export function buildFigure(q: PoseRotations): Figure {
     const heel = at(7 + k, 0, -0.045, -0.026)
     const toe = at(7 + k, 0, -0.06, 0.168)
     parts.push(
-      { side: armSide.clone(), blobs: bone(nape, p[16 + k], [[0, 0.05], [1, 0.042]], () => 0, 14) },
-      { side: hipSide.clone(), blobs: bone(hip, knee, THIGH, upperGap) },
       {
+        region: 'Arms',
+        side: armSide.clone(),
+        blobs: bone(
+          nape,
+          p[16 + k],
+          [
+            [0, 0.05],
+            [1, 0.042],
+          ],
+          () => 0,
+          14,
+        ),
+      },
+      { region: 'Legs', side: hipSide.clone(), blobs: bone(hip, knee, THIGH, upperGap) },
+      {
+        region: 'Legs',
         side: hipSide.clone(),
         blobs: [
           ...bone(knee, ankle, SHIN, lowerGap),
-          ...bone(ankle, heel, [[0, 0.027], [1, 0.029]], full, 6),
-          ...bone(ankle, toe, [[0, 0.027], [0.7, 0.019], [1, 0.013]], full, 18),
-          ...bone(heel, toe, [[0, 0.029], [0.7, 0.018], [1, 0.013]], full, 18),
+          ...bone(
+            ankle,
+            heel,
+            [
+              [0, 0.027],
+              [1, 0.029],
+            ],
+            full,
+            6,
+          ),
+          ...bone(
+            ankle,
+            toe,
+            [
+              [0, 0.027],
+              [0.7, 0.019],
+              [1, 0.013],
+            ],
+            full,
+            18,
+          ),
+          ...bone(
+            heel,
+            toe,
+            [
+              [0, 0.029],
+              [0.7, 0.018],
+              [1, 0.013],
+            ],
+            full,
+            18,
+          ),
         ],
       },
-      { side: armSide.clone(), blobs: bone(shoulder, elbow, UPPER_ARM, upperGap) },
+      { region: 'Arms', side: armSide.clone(), blobs: bone(shoulder, elbow, UPPER_ARM, upperGap) },
       {
+        region: 'Arms',
         side: armSide.clone(),
         blobs: [
           ...bone(elbow, wrist, FOREARM, lowerGap),
@@ -273,6 +366,7 @@ export interface PaintOptions {
   x: number
   y: number
   tones: Tones
+  regional?: Record<BodyRegion, Tones>
   /** Width of the gap between overlapping limbs, in pixels. */
   gap: number
 }
@@ -315,7 +409,8 @@ export function paintFigure(ctx: CanvasRenderingContext2D, fig: Figure, o: Paint
   for (const { part } of ordered) {
     // Limbs on the far side fade as the figure turns to profile; face-on, everything matches.
     const far = part.side ? smooth(0.35, 0.85, -part.side.dot(toward)) : 0
-    const color = mix(o.tones.near, o.tones.far, far)
+    const tones = o.regional?.[part.region] ?? o.tones
+    const color = mix(tones.near, tones.far, far)
     if (o.gap > 0.05) {
       ctx.globalCompositeOperation = 'destination-out'
       ctx.fillStyle = '#000'

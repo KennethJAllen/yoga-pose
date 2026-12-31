@@ -1,16 +1,23 @@
 import { embedDistances, type Point2D } from './mds'
-import { distance2, type FlowMetric } from './geometry'
+import { articulation2 } from './geometry'
 import type { FlowFrame } from './flows'
+import type { Movement } from './flow-analysis'
+import { markerColor } from './flow-colors'
 
-function projectFlow(frames: readonly FlowFrame[], metric: FlowMetric): Point2D[] {
-  const count = Math.min(metric === 'shape' ? 32 : 40, frames.length)
+const projections = new WeakMap<readonly FlowFrame[], Point2D[]>()
+function projectFlow(frames: readonly FlowFrame[]): Point2D[] {
+  const cached = projections.get(frames)
+  if (cached) return cached
+  const count = Math.min(36, frames.length)
   const anchors = Array.from(
     { length: count },
     (_, i) => frames[Math.round((i * (frames.length - 1)) / (count - 1))],
   )
-  const d2 = anchors.map((a) => anchors.map((b) => distance2(a.q, b.q, metric)))
-  const { project } = embedDistances(d2)
-  return frames.map((f) => project(anchors.map((a) => distance2(f.q, a.q, metric))))
+  const distances = (f: FlowFrame) => anchors.map((a) => articulation2(f.q, a.q))
+  const { project } = embedDistances(anchors.map(distances))
+  const points = frames.map((f) => project(distances(f)))
+  projections.set(frames, points)
+  return points
 }
 
 function addEl(
@@ -64,12 +71,24 @@ function labelPath(
       [0, 18],
       [half + 7, 0],
       [-half - 7, 0],
+      [half / 2, -17],
+      [-half / 2, -17],
+      [half / 2, 17],
+      [-half / 2, 17],
       [half, -16],
       [-half, -16],
       [half, 16],
       [-half, 16],
+      [-half, 25],
+      [half, 25],
+      [-half, -25],
+      [-half / 2, -32],
+      [half / 2, -32],
+      [-half / 2, 32],
+      [half / 2, 32],
+      [half, -25],
     ]
-      .map(([dx, dy]): Point2D => [x + dx, y + dy])
+      .map(([dx, dy]): Point2D => [Math.max(half, Math.min(w - half, x + dx)), y + dy])
       .filter(([cx, cy]) => {
         // How far the label's edge is from a dot; it must read as belonging to its own.
         const gap = ([u, v]: Point2D) => Math.hypot(Math.max(0, Math.abs(u - cx) - half), v - cy)
@@ -79,7 +98,7 @@ function labelPath(
     // Prefer spots clear of the path; on a crowded plot, a label may sit on top of it.
     const clear = ([cx, cy]: Point2D) =>
       points.every(([a, b]) => Math.abs(a - cx) >= half || Math.abs(b - cy) >= 11)
-    return { el, half, spots: [...spots.filter(clear), ...spots.filter((s) => !clear(s))] }
+    return { el, half, x, y, spots: [...spots.filter(clear), ...spots.filter((s) => !clear(s))] }
   })
 
   // Place labels one by one. Whenever one finds no room, start over with it going first.
@@ -104,6 +123,19 @@ function labelPath(
     const spot = best.get(label)
     if (!spot) label.el.remove()
     else {
+      // Link displaced labels to the correct stop on crowded paths.
+      if (Math.abs(spot[1] - label.y) > 22) {
+        const target = Math.max(spot[0] - label.half + 5, Math.min(spot[0] + label.half - 5, label.x))
+        const line = addEl(svg, 'line', {
+          x1: label.x,
+          y1: label.y,
+          x2: target,
+          y2: spot[1],
+          stroke: '#a0a9b4',
+          'pointer-events': 'none',
+        })
+        svg.insertBefore(line, svg.querySelector('.yp-trace-stop'))
+      }
       label.el.setAttribute('x', String(spot[0]))
       label.el.setAttribute('y', String(spot[1]))
     }
@@ -111,7 +143,7 @@ function labelPath(
 }
 
 /** Read a series at a fractional index. */
-function between(values: readonly number[], i: number): number {
+export function between(values: readonly number[], i: number): number {
   const k = Math.min(Math.floor(i), values.length - 1)
   const next = values[Math.min(k + 1, values.length - 1)]
   return values[k] + (next - values[k]) * (i - k)
@@ -122,7 +154,12 @@ interface ChartPlot {
   update: (i: number) => void
 }
 
-function drawPath(svg: SVGSVGElement, coords: readonly Point2D[], frames: readonly FlowFrame[]): ChartPlot {
+function drawPath(
+  svg: SVGSVGElement,
+  coords: readonly Point2D[],
+  frames: readonly FlowFrame[],
+  movement: readonly Movement[],
+): ChartPlot {
   const w = svg.clientWidth
   const h = svg.clientHeight
   const bounds = [0, 1].map((k) => {
@@ -132,11 +169,12 @@ function drawPath(svg: SVGSVGElement, coords: readonly Point2D[], frames: readon
     return { center: (max + min) / 2, span: Math.max(max - min, 0.0001) }
   })
   const [a, b] = bounds
-  const scale = Math.min((w - 104) / a.span, (h - 72) / b.span)
+  const scale = Math.min((w - 60) / a.span, (h - 66) / b.span)
   const points: Point2D[] = coords.map(([x, y]) => [
     w / 2 + (x - a.center) * scale,
     h / 2 - (y - b.center) * scale,
   ])
+  const axes = [0, 1].map((k) => points.map((p) => p[k]))
   const cumLen = [0]
   for (let i = 1; i < points.length; i++) {
     const [x, y] = points[i]
@@ -146,7 +184,20 @@ function drawPath(svg: SVGSVGElement, coords: readonly Point2D[], frames: readon
   svg.replaceChildren()
   const d = 'M' + points.join('L')
   addEl(svg, 'path', { d, class: 'yp-trace-future' })
-  const trail = addEl(svg, 'path', { d, class: 'yp-trace-past' })
+  // The projected path may cross or retrace itself. Reveal each run in time
+  // order using its own screen length, independent of the angular readout.
+  const runs: { start: number; end: number; path: SVGElement }[] = []
+  for (let start = 0; start < points.length - 1;) {
+    const region = movement[start].dominant
+    let end = start + 1
+    while (end < points.length - 1 && movement[end].dominant === region) end++
+    if (region && cumLen[end] > cumLen[start]) {
+      const path = addEl(svg, 'path', { d: 'M' + points.slice(start, end + 1).join('L'), class: 'yp-trace-past' })
+      path.style.stroke = markerColor(region)
+      runs.push({ start, end, path })
+    }
+    start = end
+  }
   labelPath(svg, points, frames, w, h)
   const cursor = addEl(svg, 'g', { class: 'yp-trace-cursor' })
   addEl(cursor, 'circle', { r: 13, opacity: 0.16 })
@@ -171,8 +222,21 @@ function drawPath(svg: SVGSVGElement, coords: readonly Point2D[], frames: readon
       return best
     },
     update(i) {
-      trail.setAttribute('stroke-dasharray', `${between(cumLen, i)} ${cumLen[cumLen.length - 1] + 1}`)
-      const at = [0, 1].map((k) => between(points.map((p) => p[k]), i))
+      for (const { start, end, path } of runs) {
+        const visible = i > start
+        const display = visible ? '' : 'none'
+        if (path.style.display !== display) path.style.display = display
+        if (!visible) continue
+        if (i >= end) {
+          if (path.hasAttribute('stroke-dasharray')) path.removeAttribute('stroke-dasharray')
+        } else
+          path.setAttribute(
+            'stroke-dasharray',
+            between(cumLen, i) - cumLen[start] + ' ' + (cumLen[end] - cumLen[start] + 1),
+          )
+      }
+      cursor.style.fill = markerColor(movement[Math.floor(i)].dominant)
+      const at = axes.map((axis) => between(axis, i))
       cursor.setAttribute('transform', `translate(${at})`)
     },
   }
@@ -221,10 +285,7 @@ function drawTimeline(svg: SVGSVGElement, frames: readonly FlowFrame[], times: r
       const target = event.target as Element | null
       if (target?.hasAttribute('data-index')) return Number(target.getAttribute('data-index'))
       const at = event.clientX - svg.getBoundingClientRect().left
-      return times.reduce(
-        (best, t, i) => (Math.abs(x(t) - at) < Math.abs(x(times[best]) - at) ? i : best),
-        0,
-      )
+      return times.reduce((best, t, i) => (Math.abs(x(t) - at) < Math.abs(x(times[best]) - at) ? i : best), 0)
     },
     update(i) {
       const at = x(between(times, i))
@@ -235,7 +296,7 @@ function drawTimeline(svg: SVGSVGElement, frames: readonly FlowFrame[], times: r
 }
 
 export interface FlowTrace {
-  load: (samples: readonly FlowFrame[], metric: FlowMetric) => void
+  load: (samples: readonly FlowFrame[], movement: readonly Movement[]) => void
   update: (index: number) => void
   dispose: () => void
 }
@@ -248,6 +309,7 @@ export function createTrace(
   let frames: readonly FlowFrame[] = []
   let times: number[] = []
   let coords: Point2D[] = []
+  let movement: readonly Movement[] = []
   let current = 0
   const observers: ResizeObserver[] = []
 
@@ -269,7 +331,10 @@ export function createTrace(
       if (!plot) return
       plot.update(i)
       svg.setAttribute('aria-valuenow', String(Math.round(i)))
-      svg.setAttribute('aria-valuetext', `${between(times, i).toFixed(1)} seconds`)
+      svg.setAttribute(
+        'aria-valuetext',
+        `${between(times, i).toFixed(1)} seconds. ${movement[Math.floor(i)].explanation}`,
+      )
     }
     const render = () => {
       if (!frames.length || !svg.clientWidth || !svg.clientHeight) {
@@ -311,13 +376,10 @@ export function createTrace(
   }
 
   const path = chart(pathContainer, 'yp-trace-path', 'Follow the pose path', (svg) =>
-    drawPath(svg, coords, frames),
+    drawPath(svg, coords, frames, movement),
   )
-  const timeline = chart(
-    timelineContainer,
-    'yp-trace-timeline',
-    'Moment in the flow',
-    (svg) => drawTimeline(svg, frames, times),
+  const timeline = chart(timelineContainer, 'yp-trace-timeline', 'Moment in the flow', (svg) =>
+    drawTimeline(svg, frames, times),
   )
   const render = () => {
     path.render()
@@ -326,11 +388,12 @@ export function createTrace(
   document.fonts.ready.then(render)
 
   return {
-    load(samples, metric) {
+    load(samples, steps) {
+      movement = steps
       frames = samples
       current = 0
       times = frames.map((f) => f.time - frames[0].time)
-      coords = projectFlow(frames, metric)
+      coords = projectFlow(frames)
       render()
     },
     update(index) {

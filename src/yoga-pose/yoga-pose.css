@@ -34,45 +34,6 @@
   outline: none;
 }
 
-/* Primary view tabs */
-.yp-tabs {
-  display: flex;
-  gap: 1.5rem;
-  border-bottom: 1px solid var(--yp-line);
-  margin-bottom: 1.25rem;
-}
-
-.yp-tab {
-  background: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 0.6rem 0;
-  margin-bottom: -1px;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--yp-muted);
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.yp-tab:hover {
-  color: var(--yp-fg);
-}
-
-.yp-tab[aria-selected='true'] {
-  color: var(--yp-fg);
-  border-bottom-color: var(--yp-accent);
-}
-
-/* Mode bar */
-.yp-mode-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
-  margin-bottom: 0.75rem;
-}
-
 .yp-segmented {
   display: inline-flex;
   background: #ebebec;
@@ -89,7 +50,9 @@
   font-weight: 600;
   color: var(--yp-muted-strong);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .yp-segmented button:hover {
@@ -109,10 +72,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.yp-mode-bar .yp-quiet {
-  flex: 1 1 320px;
-}
-
 .yp-caption {
   margin: 0.75rem 0 1rem;
   font-size: 0.95rem;
@@ -129,9 +88,7 @@
 
 .yp-card {
   background: #ffffff;
-  border: 1px solid var(--yp-line);
-  border-radius: 14px;
-  padding: 0.9rem 1.1rem;
+  padding: 0.75rem;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -273,6 +230,8 @@
 /* Distances between the two figures */
 .yp-readout {
   display: flex;
+  justify-content: center;
+  text-align: center;
   gap: 1rem 3rem;
   padding: 1.25rem 0 0.75rem;
 }
@@ -292,15 +251,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.yp-stat:not(.is-active)[data-metric] strong {
-  color: #a3a3a8;
-}
-
-.yp-stat small {
-  font-size: 0.92rem;
-  color: var(--yp-muted-strong);
-}
-
 .yp-note {
   max-width: 44rem;
   margin: 0 0 0.75rem;
@@ -311,45 +261,10 @@
   display: none;
 }
 
-.yp-method {
-  padding-bottom: 1.1rem;
-  border-bottom: 1px solid var(--yp-line);
-  font-size: 0.88rem;
-  line-height: 1.5;
-  color: var(--yp-soft);
-}
-
-.yp-method summary {
-  width: fit-content;
-  cursor: pointer;
-  color: var(--yp-muted-strong);
-}
-
-.yp-method ol {
-  max-width: 44rem;
-  margin: 0.6rem 0;
-  padding-left: 1.25rem;
-  list-style: decimal;
-}
-
-.yp-method p {
-  margin: 0 0 0.4rem;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Small stills to pick from */
-.yp-shelf {
-  padding-top: 1.1rem;
-}
-
 .yp-tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
-}
-
-.yp-shelf .yp-tiles {
-  margin-top: 0.5rem;
 }
 
 .yp-tile {
@@ -365,7 +280,9 @@
   line-height: 1.25;
   text-align: center;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .yp-tile i {
@@ -518,37 +435,7 @@
 /* The article around the explorer */
 .container.yp-wide {
   max-width: 960px;
-}
-
-.yp-intro {
-  color: var(--fg-soft);
-  max-width: 68ch;
-  margin: 0 0 1.5rem;
-}
-
-.yp-prose {
-  max-width: 68ch;
-}
-
-.yp-prose li {
-  margin-bottom: 0.4rem;
-  color: var(--fg-soft);
-}
-
-.yp-curious {
-  margin-top: 2rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--rule, #d0d0d0);
-}
-
-.yp-curious summary {
-  cursor: pointer;
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.yp-curious[open] summary {
-  margin-bottom: 1rem;
+  margin-inline: auto;
 }
 
 /* Inline maths at the size of the surrounding text. */
@@ -561,4 +448,357 @@
   overflow-y: hidden;
   margin: 1rem 0 1.25rem;
   color: var(--fg);
+}
+
+.yp-root {
+  line-height: 1.55;
+  --yp-ink: #146575;
+}
+.yp-root section {
+  padding: 2.6rem 0;
+  border-bottom: 1px solid var(--yp-rule);
+}
+.yp-root section:last-child {
+  border: 0;
+}
+.yp-root .yp-header {
+  padding: 0.5rem 0 1rem;
+  border-bottom: 1px solid var(--yp-rule);
+}
+.yp-root .yp-header h1 {
+  margin: 0;
+  font-size: clamp(1.85rem, 4vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.yp-root h2 {
+  margin: 0 0 0.8rem;
+  font-size: clamp(1.5rem, 3.2vw, 1.95rem);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+.yp-root p {
+  max-width: 66ch;
+  margin: 0 0 1rem;
+  color: var(--yp-soft);
+}
+.yp-root a,
+.yp-root .yp-link-btn {
+  color: var(--yp-ink);
+  text-underline-offset: 3px;
+}
+.yp-root .yp-quiet {
+  color: #55565b;
+  margin: 0.6rem 0;
+}
+.yp-root select {
+  max-width: 100%;
+  font: inherit;
+  color: var(--yp-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--yp-rule);
+  padding: 0.38rem 0;
+  cursor: pointer;
+}
+.yp-root input {
+  accent-color: var(--yp-ink);
+}
+.yp-root .yp-opening {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 2rem;
+  align-items: center;
+}
+.yp-model {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.yp-model canvas {
+  width: 100%;
+  height: clamp(310px, 40vw, 390px);
+}
+.yp-slider {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  font-size: 0.94rem;
+  font-weight: 500;
+  margin: 1.5rem 0 0.4rem;
+  max-width: 25rem;
+}
+.yp-slider input {
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.yp-slider output {
+  font-variant-numeric: tabular-nums;
+  min-width: 2.6rem;
+  text-align: right;
+  color: var(--yp-ink);
+}
+.yp-root details {
+  margin-top: 1.6rem;
+  max-width: 100%;
+}
+.yp-root details p {
+  max-width: 72ch;
+}
+.yp-root summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--yp-ink);
+  width: fit-content;
+}
+.yp-root details[open] summary {
+  margin-bottom: 1rem;
+}
+.yp-root .yp-math-block {
+  padding: 0.25rem 0;
+}
+.yp-root .katex-display {
+  margin: 0.5rem 0;
+  width: max-content;
+  min-width: 100%;
+}
+.yp-controls,
+.yp-pickers,
+.yp-match {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+}
+.yp-controls {
+  margin: 0.9rem 0 0.5rem;
+}
+.yp-pickers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 1.2rem;
+}
+.yp-pickers label {
+  min-width: 0;
+}
+.yp-pickers select {
+  max-width: calc(100% - 32px);
+}
+.yp-name-b {
+  justify-self: end;
+}
+.yp-name-a select {
+  color: #ad285b;
+}
+.yp-root .yp-name-a b {
+  background: #be3367;
+}
+.yp-match {
+  font-size: 0.95rem;
+  margin: 1.1rem 0;
+}
+.yp-root [data-poses] .yp-controls {
+  justify-content: center;
+}
+.yp-root [data-poses] .yp-card-foot {
+  padding: 0 1rem 0.5rem;
+  background: white;
+}
+.yp-root [data-poses] .yp-viewer {
+  background: white;
+  margin-top: 0.6rem;
+}
+.yp-root .yp-tiles {
+  margin: 1.3rem 0 0.9rem;
+}
+.yp-root [data-flow] .yp-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 28rem;
+  margin-inline: auto;
+}
+.yp-root .yp-tile[aria-pressed='true'] {
+  border-color: #8bacb0;
+}
+.yp-root .yp-map {
+  background: white;
+  margin: 1rem 0;
+  min-height: 420px;
+}
+.yp-root [data-map],
+.yp-root [data-flow] {
+  min-height: 550px;
+}
+.yp-root [data-map-controls] {
+  margin: 1.6rem 0;
+}
+.yp-root [data-flow] .yp-quiet {
+  margin: 0;
+}
+.yp-root [data-flow] {
+  margin-bottom: 1rem;
+}
+.yp-root .yp-note {
+  margin: 0.6rem 0;
+}
+@media (max-width: 720px) {
+  .yp-root section {
+    padding: 1.7rem 0;
+  }
+  .yp-root .yp-opening {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .yp-root .yp-segmented button {
+    padding: 0.5rem 0.8rem;
+  }
+  .yp-root .yp-pickers {
+    gap: 0.45rem;
+  }
+  .yp-model canvas {
+    height: clamp(230px, 75vw, 310px);
+  }
+  .yp-root .yp-map {
+    min-height: 350px;
+  }
+  .yp-root .yp-label {
+    font-size: 0.85rem;
+  }
+  .yp-root .yp-readout {
+    gap: 0.45rem;
+  }
+  .yp-root .yp-stat span {
+    font-size: 0.78rem;
+  }
+  .yp-root .yp-slider {
+    margin-top: 0.8rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.yp-root) {
+    scroll-behavior: auto;
+  }
+}
+
+/* The figure and its trajectory form one synchronized view. */
+.yp-root [data-flow] .yp-duet {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 1px;
+  background: var(--yp-line);
+}
+.yp-root [data-flow] .yp-card {
+  padding: 1rem;
+}
+.yp-root [data-flow] .yp-viewer,
+.yp-root [data-flow] .yp-path {
+  min-height: 390px;
+}
+.yp-root [data-flow] .yp-caption {
+  text-align: center;
+  max-width: 64ch;
+  margin: 0 auto 1.2rem;
+}
+.yp-movement {
+  padding: 1.05rem 0.6rem 0.9rem;
+  background: white;
+  text-align: center;
+  border-top: 1px solid var(--yp-line);
+}
+.yp-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.65rem, 3vw, 2rem);
+}
+.yp-key span {
+  font-size: 0.91rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--yp-soft);
+}
+.yp-key span::before {
+  content: '';
+  width: 0.67rem;
+  height: 0.67rem;
+  border-radius: 50%;
+  background: var(--region);
+}
+.yp-key .is-leading::before {
+  outline: 1.5px solid var(--region);
+  outline-offset: 2px;
+}
+.yp-key .is-leading {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.yp-root .yp-movement p {
+  margin: 0.55rem auto 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+.yp-root [data-flow] .yp-transport {
+  margin-top: 0;
+  border-top: 1px solid var(--yp-line);
+}
+.yp-root [data-flow] .yp-readout {
+  justify-content: center;
+  gap: clamp(2.2rem, 7vw, 6rem);
+}
+.yp-root [data-flow] .yp-stat {
+  min-width: 6rem;
+}
+.yp-root [data-flow] .yp-breath {
+  background: #eff1f4;
+  color: #3a4552;
+}
+.yp-root [data-flow] .yp-play {
+  background: #344250;
+}
+.yp-root [data-flow] .yp-trace-stop {
+  stroke: #697584;
+}
+.yp-root .yp-trace-timeline .yp-trace-past {
+  stroke: #596573;
+}
+.yp-root .yp-trace-timeline .yp-trace-cursor {
+  fill: #344250;
+}
+.yp-root .yp-trace-path .yp-trace-past {
+  stroke-width: 3.6;
+}
+@media (max-width: 780px) {
+  .yp-root [data-flow] .yp-duet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yp-root [data-flow] .yp-card {
+    padding: 0.55rem 0.7rem;
+  }
+  .yp-root [data-flow] .yp-viewer {
+    min-height: clamp(205px, 55vw, 285px);
+  }
+  .yp-root [data-flow] .yp-path {
+    min-height: clamp(235px, 65vw, 300px);
+  }
+  .yp-root [data-flow] .yp-card-foot {
+    min-height: 1.2rem;
+    font-size: 0.74rem;
+  }
+  .yp-root [data-flow] .yp-movement {
+    padding: 0.8rem 0.3rem;
+  }
+  .yp-root .yp-movement p {
+    font-size: 0.95rem;
+    min-height: 3.1em;
+    display: grid;
+    place-items: center;
+    text-wrap: balance;
+  }
+  .yp-key span {
+    font-size: 0.82rem;
+  }
+  .yp-root [data-flow] .yp-trace-path text {
+    font-size: 11.5px;
+  }
 }

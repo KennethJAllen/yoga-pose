@@ -55,6 +55,42 @@ export const offsets: readonly Vector3[] = [
   [-0.258, 0, 0],
 ].map(([x, y, z]) => new Vector3(x, y, z))
 
+export interface BodyEdge {
+  from: number
+  to: number
+  length: number
+  direction: Vector3
+}
+
+export interface BodyTree {
+  vertices: readonly string[]
+  edges: readonly BodyEdge[]
+  length: number
+}
+
+// A branch carries its parent's frame. Tips complete the five terminal segments.
+const tips = [
+  [10, 'Left toes', new Vector3(0, 0, 0.054)],
+  [11, 'Right toes', new Vector3(0, 0, 0.054)],
+  [15, 'Crown', new Vector3(0, 0.179, 0)],
+  [20, 'Left fingertips', new Vector3(0.155, 0, 0)],
+  [21, 'Right fingertips', new Vector3(-0.155, 0, 0)],
+] as const
+
+function edge(from: number, to: number, offset: Vector3): BodyEdge {
+  return { from, to, length: offset.length(), direction: offset.clone().normalize() }
+}
+
+const edges = [
+  ...parents.slice(1).map((from, i) => edge(from, i + 1, offsets[i + 1])),
+  ...tips.map(([from, , offset], i) => edge(from, names.length + i, offset)),
+]
+export const bodyTree: BodyTree = {
+  vertices: [...names, ...tips.map(([, name]) => name)],
+  edges,
+  length: edges.reduce((s, e) => s + e.length, 0),
+}
+
 export type PoseRotations = readonly Quaternion[]
 
 export interface SkeletonState {
@@ -63,14 +99,31 @@ export interface SkeletonState {
 }
 
 export function skeleton(q: PoseRotations): SkeletonState {
-  const p: Vector3[] = []
-  const world: Quaternion[] = []
-  parents.forEach((parent, i) => {
-    world.push(i ? world[parent].clone().multiply(q[i]) : q[0].clone())
-    const offset = offsets[i].clone()
-    p.push(i ? offset.applyQuaternion(world[parent]).add(p[parent]) : offset)
-  })
+  const p = [new Vector3()]
+  const world = [q[0].clone().normalize()]
+  for (const e of bodyTree.edges) {
+    if (e.to >= names.length) break
+    world.push(world[e.from].clone().multiply(q[e.to]).normalize())
+    p.push(endpoint(p, world, e))
+  }
   return { p, world }
+}
+
+function endpoint(p: Vector3[], world: Quaternion[], e: BodyEdge) {
+  return e.direction.clone().multiplyScalar(e.length).applyQuaternion(world[e.from]).add(p[e.from])
+}
+
+export interface FramedPose extends SkeletonState {
+  segments: { edge: BodyEdge; start: Vector3; end: Vector3; frame: Quaternion }[]
+}
+
+export function framedPose(q: PoseRotations): FramedPose {
+  const { p, world } = skeleton(q)
+  const segments = bodyTree.edges.map((edge) => {
+    p[edge.to] ??= endpoint(p, world, edge)
+    return { edge, start: p[edge.from], end: p[edge.to], frame: world[edge.from] }
+  })
+  return { p, world, segments }
 }
 
 export type Vec3Tuple = readonly [number, number, number]
@@ -106,12 +159,7 @@ export interface PoseSpec {
 
 function rotation([pitch = 0, yaw = 0, roll = 0]: EulerTuple = [], order: 'YXZ' | 'ZYX' = 'YXZ'): Quaternion {
   return new Quaternion().setFromEuler(
-    new Euler(
-      MathUtils.degToRad(pitch),
-      MathUtils.degToRad(yaw),
-      MathUtils.degToRad(roll),
-      order,
-    ),
+    new Euler(MathUtils.degToRad(pitch), MathUtils.degToRad(yaw), MathUtils.degToRad(roll), order),
   )
 }
 
@@ -206,7 +254,11 @@ export function buildPose({
     q[18 + k].setFromAxisAngle(new Vector3(0, -s, 0), bent ? upperArm.angleTo(forearm) : 0)
     const fingers = outward(new Vector3(...(hands?.[k].fingers ?? lower)).normalize())
     const wrist = frameOf(fingers, new Vector3().crossVectors(palm, fingers))
-    q[20 + k].copy(shoulder).multiply(q[18 + k]).invert().multiply(wrist)
+    q[20 + k]
+      .copy(shoulder)
+      .multiply(q[18 + k])
+      .invert()
+      .multiply(wrist)
   }
   return q
 }

@@ -1,136 +1,188 @@
-<h1>The Geometry of Yoga</h1>
-<p class="yp-intro">
-  Sit in <strong>Staff Pose</strong> with your arms overhead. Now think of
-  <strong>Downward Dog</strong>. They feel nothing alike, yet turn one to line up with the
-  other and they are almost the same shape. What changes is your relationship to the floor:
-  what holds you up, what has to work and what gets to let go. Choose
-  <strong>Shape only</strong> to watch them meet, then open <strong>Flows</strong> to follow
-  a Sun Salutation from pose to pose.
-</p>
-<p class="yp-intro">
-  This compares the outlines of poses, not effort, sensation or breath. Those are what the
-  outline leaves out, and much of what makes each pose its own.
-</p>
-
-<div id="yp-app"></div>
-
-<div class="prose yp-prose">
-  <h2>One shape, two poses</h2>
-  <p>
-    Teachers use shared shapes all the time: practice a shape where the floor supports you,
-    then take it somewhere harder. Raising your arms in Staff lets you find the fold at the
-    hips and the long reach of Downward Dog without any weight on your hands.
-  </p>
-  <p>
-    The explorer lets you look for more of these pairs. Pick any two poses on the map and
-    compare them in two ways:
-  </p>
-  <ul>
-    <li>
-      <strong>On the mat</strong> compares poses as you practice them. Staff with raised arms
-      and Downward Dog are very different here, because one is upright and the other is upside
-      down.
-    </li>
-    <li>
-      <strong>Shape only</strong> turns one body to line up with the other. Now the same two
-      poses are nearly the same: on average, each part of the body is within about 5 cm of its
-      match.
-    </li>
-  </ul>
-  <p>
-    When two poses are far apart on the mat but close in shape, ask what the floor is doing.
-    Which parts are resting in one pose and lifting in the other? Where did the weight go? The
-    shape is what the poses share. Your answers are what makes them different to practice.
-  </p>
-
-  <h2>Reading the map</h2>
-  <p>
-    Each dot is a pose, and dots that sit close together are poses that look alike. Left,
-    right, up and down have no meaning of their own; only closeness does. A flat map cannot
-    show every distance perfectly, so trust the comparison below the figures over the map when
-    they disagree.
-  </p>
-  <p>
-    <strong>On the mat</strong>, the groups are familiar from any class: mostly standing poses
-    together, seated poses together, and poses on the hands or belly together. Switch to
-    <strong>Shape only</strong> and they regroup. Handstand joins Upward Salute, and Locust
-    joins Mountain.
-  </p>
-  <p>
-    Some neighbors will look wrong to you. Warrior II sits close to Star, although the bent
-    front knee is the heart of the pose. The map sees where the whole body is, so one bent knee
-    counts for little when the arms, trunk and back leg barely move. It also treats the right
-    and left sides of a pose as two shapes, where a teacher sees one pose done twice.
-  </p>
-
-  <h2>Following a flow</h2>
-  <p>
-    If each pose is a place on the map, a flow is a walk between them. A Sun Salutation starts
-    and ends in Mountain, so its path is a loop. The figure moves at an even, simplified pace;
-    in practice your breath sets the timing, and the last Downward Dog is often held for five
-    breaths.
-  </p>
-  <p>
-    Play <strong>Sun Salutation A</strong> and choose <strong>Shape only</strong>. Low Plank,
-    which was far from Mountain on the mat, moves close to it. The long line you set up while
-    standing is much the same line you need in Low Plank, only now your arms bend and hold you
-    just above the floor. The cue carries over. The effort does not.
-  </p>
-  <p>
-    In <strong>Sun Salutation B</strong>, look at Chair and Downward Dog. One is upright with
-    bent knees and the other is upside down, but both fold at the hips and reach the arms
-    overhead, and by shape alone they are close.
-  </p>
-  <p>
-    I made this out of a background in both yoga and mathematics. If you teach, I hope it
-    gives you a pair of poses you had not thought to put side by side.
-  </p>
-
-  <details class="yp-curious">
-    <summary>For the curious: the math</summary>
+<article id="yp-app" class="yp-root">
+  <header class="yp-header">
+    <h1>The Geometry of Yoga</h1>
+  </header>
+  <section class="yp-body">
+    <div class="yp-opening">
+      <div>
+        <h2>What makes two poses similar?</h2>
+        <p>
+          Stretch your arms out to the sides, palms down. Turn one palm up. Your arm still traces the same line,
+          yet something has changed.
+        </p>
+        <p>
+          A pose tells us where each part of the body is and which way it faces. Slide to turn the figure’s left
+          palm. The teal dot shows which way it faces.
+        </p>
+        <label class="yp-slider"
+          >Palm turn <input aria-label="Palm turn in degrees" type="range" min="0" max="180" value="0" step="1" />
+          <output>0°</output></label
+        >
+        <p class="yp-quiet">Change in the body’s centerline &nbsp; <strong data-gap>0 cm</strong></p>
+      </div>
+      <div class="yp-model">
+        <canvas role="img" aria-label="Body with arms extended"></canvas>
+        <div class="yp-segmented" role="group" aria-label="Body representation">
+          <button type="button" data-mode="figure">Figure</button>
+          <button type="button" data-mode="skeleton">Skeleton</button>
+          <button type="button" data-mode="frames">Frames</button>
+        </div>
+        <label class="yp-quiet"
+          >Segment
+          <select aria-label="Highlighted segment"></select
+        ></label>
+        <p class="yp-quiet" data-axes hidden>The three axes turn with the selected segment.</p>
+      </div>
+    </div>
+    <details open>
+      <summary>From a tree to a pose</summary>
+      <p>
+        Cut a skeleton at every joint. Each piece becomes an interval of length <span data-tex="\ell_e"></span>.
+        Glue the matching endpoints back together to form a metric tree. Distance along the tree is the length of
+        the unique connecting path.
+      </p>
+      <div data-tex="T=\left(\bigsqcup_{e\in E}[0,\ell_e]\right)/{\sim},\qquad L=\sum_e\ell_e"></div>
+      <p>
+        A pose is a framed tree. Position <span data-tex="x:T\to\mathbb R^3"></span> is continuous at the joints.
+        Each rigid segment has a frame <span data-tex="R_e\in SO(3)"></span>, a proper rotation in three
+        dimensions. Frames can jump at joints. For a segment with reference direction <span data-tex="u_e"></span>,
+      </p>
+      <div data-tex="x_e(s)=x_e(0)+sR_eu_e."></div>
+      <p>
+        Turning about the segment leaves <span data-tex="R_eu_e"></span> unchanged. This is exactly what the hand
+        demonstration isolates. The drawing gives the hand width so you can see that turn.
+      </p>
+      <p>
+        Starting at the pelvis, multiply each parent frame by its child’s local rotation. With a free root and
+        <span data-tex="J"></span> relative frames the ambient configuration space is
+        <span data-tex="SE(3)\times SO(3)^J"></span>. Hinge joints, fixed frames and the way we distribute spinal
+        bends restrict the poses used here.
+      </p>
+    </details>
+  </section>
+  <section id="yp-compare">
+    <h2>One shape, two poses</h2>
     <p>
-      Picture the body as a branching tree <span data-tex="T"></span> of total length
-      <span data-tex="L"></span>, running along the spine, neck, arms and legs. In a pose
-      <span data-tex="P"></span>, each point <span data-tex="s \in T"></span> has a position
-      <span data-tex="x_P(s) \in \mathbb{R}^3"></span> measured from the pelvis. The
-      <strong>On the mat</strong> distance between two poses is the root-mean-square distance
-      between matching points:
+      Sit in Staff with your arms overhead. Imagine tipping that shape forward until your hands and feet meet the
+      floor. How close are you to Downward Dog?
     </p>
-    <div data-tex="d(P, Q)^2 \;=\; \frac{1}{L}\int_T \|x_P(s) - x_Q(s)\|^2\,ds."></div>
+    <div data-poses></div>
+    <details open>
+      <summary>From a pose to a point</summary>
+      <p>
+        Imagine turning the entire body upside down. Its orientation changes, yet the angle of each elbow stays the
+        same. To describe this internal configuration, compare each frame with its parent.
+      </p>
+      <div data-tex="Q_j=R_{\mathrm{parent}(j)}^\top R_j,\qquad \mathcal P\subseteq SO(3)^J"></div>
+      <p>
+        After removing whole-body motion, the local rotations give a point in a product of rotation groups. For
+        this comparison, we reduce the full rig to 14 relationships. We measure the chest relative to the pelvis,
+        the head relative to the chest, and each hip, knee, ankle, shoulder, elbow and hand relative to the
+        preceding major segment.
+      </p>
+      <p>
+        The shortest turn between two frames is the length of their relative rotation vector. It ranges from zero
+        to half a turn. Take the root mean square (RMS) of these turns to get the joint distance.
+      </p>
+      <div data-tex="\theta(A,B)=\|\operatorname{Log}(A^\top B)\|"></div>
+      <div data-tex="d_J(P,Q)=\sqrt{\frac1{14}\sum_{j=1}^{14}\theta(Q_{P,j},Q_{Q,j})^2}"></div>
+      <p>
+        A shoulder turn can change the orientation of the whole arm. If the elbow and hand stay fixed relative to
+        their parents, only the shoulder contributes to joint distance. Each relationship has equal weight. The
+        model includes forearm twist in the hand angle.
+      </p>
+      <p>
+        For comparison, the position gap measures corresponding points along the centerline. Every centimeter of
+        the tree carries equal weight.
+      </p>
+      <div data-tex="d_X^2=\frac1L\int_T\|x_P(s)-g x_Q(s)-c\|^2\,ds"></div>
+      <p>
+        On the mat, the pelvises share an origin and we keep each pose upright or inverted as drawn. The display
+        places the figures side by side for clarity. Aligned, we minimize the gap over proper rotations
+        <span data-tex="g"></span> and translations <span data-tex="c"></span>. Matching the length-weighted
+        centroids removes the translation. A quaternion eigenproblem gives the optimal turn. We keep left and right
+        distinct.
+      </p>
+    </details>
+  </section>
+  <section>
+    <h2>Which pose is closest?</h2>
     <p>
-      This makes each pose a point in a high-dimensional space
-      <span data-tex="\mathcal{P}"></span>. <strong>Shape only</strong> treats two poses as the
-      same when a rotation <span data-tex="g \in SO(3)"></span> and a shift
-      <span data-tex="c \in \mathbb{R}^3"></span> carry one onto the other. That is distance in
-      the quotient space <span data-tex="\mathcal{P}/SO(3)"></span>:
+      <button type="button" class="yp-link-btn" data-example>Try Upward Salute and Handstand</button>. By joint
+      rotation, Upward Salute’s closest neighbor is Warrior III. One hip bends while the other leg stays in line
+      with the torso. Switch to <strong>Body shape</strong> and Handstand takes its place.
     </p>
-    <div data-tex="d_{\mathcal{P}/SO(3)}(P, Q)^2 \;=\; \min_{g \in SO(3),\, c \in \mathbb{R}^3}\;\frac{1}{L}\int_T \|g\,x_Q(s) + c - x_P(s)\|^2\,ds."></div>
+    <div data-map></div>
+    <p class="yp-quiet">
+      Nearby dots suggest similar poses. Colors group poses by distance. The axes have no physical meaning, and
+      flattening the map can distort neighbors. The closest match uses the full distances.
+    </p>
+    <details open>
+      <summary>From points to a map</summary>
+      <p>
+        The joint map uses <span data-tex="d_J"></span> for every pair of poses. The shape map uses
+        <span data-tex="d_X"></span> minimized over rigid motions. Each map forgets something. Turning a palm can
+        leave a centerline unchanged. Redistributing a bend along the spine can leave the net chest angle
+        unchanged.
+      </p>
+      <p>
+        Classical multidimensional scaling begins with the matrix of squared distances. Subtract its row and column
+        means, add back the grand mean, and multiply by <span data-tex="-1/2"></span>. The two leading positive
+        eigenvectors, scaled by the square roots of their eigenvalues, give the display coordinates. The four color
+        groups come from agglomerative clustering of the original distances. The flow below gets its own map,
+        fitted to 36 evenly spaced moments in that sequence.
+      </p>
+    </details>
+  </section>
+  <section>
+    <h2>A Sun Salutation is a loop</h2>
     <p>
-      This is a classical Procrustes problem. Matching the centroids gives the best shift, and a
-      <span data-tex="4\times 4"></span> quaternion eigenproblem gives the best rotation exactly.
-      For Staff with raised arms and Downward Dog it is a turn of
-      <span data-tex="132^\circ"></span>, and the teal figure makes that very turn.
+      Start in Mountain and follow the dot. As the joints turn, the dot traces a path through a map of the flow.
+      The strongest color on the figure shows which region contributes most to the turn. Look for that color on the
+      trail behind the dot.
     </p>
-    <p>
-      Percentages divide by the largest <strong>On the mat</strong> distance between any two
-      poses here, <span data-tex="1.29\text{ m}"></span> between Upward Salute and Handstand.
-      Staff with raised arms and Downward Dog go from <span data-tex="91\%"></span> to
-      <span data-tex="4\%"></span>, Mountain and Low Plank from <span data-tex="51\%"></span> to
-      <span data-tex="13\%"></span>, and Chair and Downward Dog from
-      <span data-tex="71\%"></span> to <span data-tex="12\%"></span>.
+    <div data-flow></div>
+    <p class="yp-quiet">
+      Both readings track joint rotation, in degrees. From Mountain measures the difference from the starting pose.
+      Traveled adds up the turns along the way. Color describes movement. The model cannot measure effort or load.
     </p>
-    <p>
-      Right and left Warrior I stay <span data-tex="19\%"></span> apart even by shape. They are
-      mirror images, and a reflection is not a rotation: turning a left shoe over does not make
-      it a right one.
-    </p>
-    <p>
-      A flow is a curve <span data-tex="\gamma : [0, \tau] \to \mathcal{P}"></span>, and a Sun
-      Salutation is a closed one. Its length
-    </p>
-    <div data-tex="\mathcal{L}(\gamma) \;=\; \int_0^\tau \|\dot{\gamma}(t)\|\,dt"></div>
-    <p>
-      depends on the poses you pass through and not on how fast you move.
-    </p>
-  </details>
-</div>
+    <details open>
+      <summary>From a map to a curve</summary>
+      <p>
+        A flow is a curve <span data-tex="\gamma:[0,\tau]\to\mathcal P"></span>. Each joint has an angular
+        velocity. Taking their RMS gives the speed through pose space.
+      </p>
+      <div data-tex="\omega_j=(Q_j^\top\dot Q_j)^\vee,\qquad v_J=\sqrt{\frac1{14}\sum_j\|\omega_j\|^2}"></div>
+      <p>
+        Each color represents a set of joints <span data-tex="B"></span>. During motion its share of squared speed
+        is
+      </p>
+      <div data-tex="c_B=\frac{\sum_{j\in B}\|\omega_j\|^2}{\sum_j\|\omega_j\|^2}."></div>
+      <p>
+        We estimate these shares from squared turns over nine consecutive steps to keep the colors steady. The
+        figure turns gray during a hold. The trail records the leading region at each step. In these two sequences
+        the arms or legs usually lead, even when the head and torso also turn.
+      </p>
+      <p>Length adds up all the small turns. A smooth change of pace leaves the length of the curve unchanged.</p>
+      <div data-tex="\mathcal L=\int_0^\tau v_J(t)\,dt\approx\sum_i d_J(\gamma(t_i),\gamma(t_{i+1}))"></div>
+      <p>
+        Summing the original steps at 30 samples per second gives <span data-length="A"></span> for Sun Salutation
+        A and <span data-length="B"></span> for B. These totals combine changes across many joints and directions.
+        The flat drawing can shorten or overlap parts of the path, so we measure before projection. Both sequences
+        return to Mountain. The final gap is zero even though the loop has positive length.
+      </p>
+      <p>
+        What if the palms must stay planted? The animation uses two-link inverse kinematics. More generally, the
+        Jacobian of the contact positions maps configuration velocities to contact velocities. Its kernel
+        <span data-tex="J_C(q)\dot q=0"></span> describes changes that preserve contacts to first order. Finding
+        shortest feasible paths would also require joint and contact constraints.
+      </p>
+      <p>
+        Further reading ·
+        <a href="https://arxiv.org/abs/1812.01537"
+          >Solà, Deray and Atchuthan, <em>A micro Lie theory for state estimation in robotics</em></a
+        >, especially Example 7 and Appendix B.
+      </p>
+    </details>
+  </section>
+</article>

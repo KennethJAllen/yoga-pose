@@ -2,208 +2,217 @@ import { CLUSTER_COUNT, createAtlas } from './atlas'
 import { clusterDistances } from './cluster'
 import { catalog, poseByName, sanskrit, type NamedPose } from './data'
 import { TONES, thumbnail } from './figure'
-import { align, distance2, type FlowMetric } from './geometry'
+import { comparePoses, defaults, type Alignment, type ComparisonSettings } from './geometry'
+import { distanceTable, degrees, formatDistance } from './distances'
 import { embedDistances, type Point2D } from './mds'
 import { createViewer } from './viewer'
 
-/** Pairs of nearly one shape, and what changes between them on the mat. */
-const PRESETS: readonly { names: [string, string]; note: string }[] = [
-  {
-    names: ['Staff, Arms Up', 'Downward Dog'],
-    note:
-      'Both fold at the hips, with straight legs and arms reaching overhead. Seated, the floor holds you and ' +
-      'the work is sitting tall. In Downward Dog your hands and feet hold you, and your shoulders carry weight.',
-  },
-  {
-    names: ['Handstand', 'Upward Salute'],
-    note:
-      'One long line from hands to feet, either way up. In Upward Salute the arms only have to reach; in ' +
-      'Handstand they carry the whole body, and balance moves from the feet to the hands.',
-  },
-  {
-    names: ['Mountain', 'Locust'],
-    note:
-      'Both are long and straight with the arms by the sides. Standing, your bones stack over your feet. ' +
-      'Face down, the back of the body has to lift the chest and legs against their own weight.',
-  },
-  {
-    names: ['Staff', 'Boat'],
-    note:
-      'The same fold at the hips, tipped back. In Staff the legs rest on the floor; in Boat nothing holds ' +
-      'them up but you, so a quiet seat becomes hard work for the front of the body.',
-  },
+const examples = [
+  [
+    'Staff, Arms Up',
+    'Downward Dog',
+    'The same fold at the hips and reach through the arms. In Staff the seat supports you. In Downward Dog your hands and feet share that job.',
+  ],
+  [
+    'Upward Salute',
+    'Handstand',
+    'Turn the figures until they overlap. Notice how the hands change from reaching overhead to pressing against the floor.',
+  ],
+  [
+    'Upward Salute',
+    'Warrior III',
+    'One hip bends while the other leg stays in line with the torso. A single joint change can move an entire leg across the map.',
+  ],
+  [
+    'Star',
+    'Warrior II',
+    'Look at the front knee and the turn of the head. Most of the upper body stays in much the same place.',
+  ],
 ]
 
-/** A percent difference in words. */
-const inWords = (percent: number) =>
-  percent < 10 ? 'Nearly the same' : percent < 30 ? 'Similar' : percent < 50 ? 'Different' : 'Very different'
+export type Pair = [NamedPose, NamedPose]
+export const initialPair: Pair = [poseByName(examples[0][0]), poseByName(examples[0][1])]
 
-const TEMPLATE = `
-<div class="yp-duet">
-  <div class="yp-card">
-    <div class="yp-card-head">
-      <span class="yp-label yp-name-a"><b>A</b><span></span><small></small></span>
-      <span class="yp-label yp-name-b"><b>B</b><span></span><small></small></span>
-    </div>
-    <div class="yp-viewer"></div>
-    <div class="yp-card-foot">
-      <span>Drag to rotate</span>
-      <button type="button" class="yp-link-btn">Reset view</button>
-    </div>
-  </div>
-
-  <div class="yp-card">
-    <div class="yp-card-head"><span class="yp-label">Map of poses</span></div>
-    <div class="yp-map">
-      <canvas></canvas>
-      <div class="yp-tooltip" hidden></div>
-    </div>
-    <div class="yp-card-foot"><span>Closer means more alike. Colors group similar poses.</span><span class="yp-map-hint"></span></div>
-  </div>
-</div>
-
-<div class="yp-readout">
-  <div class="yp-stat" data-metric="position"><span>On the mat</span><strong></strong> <small></small></div>
-  <div class="yp-stat" data-metric="shape"><span>Shape only</span><strong></strong> <small></small></div>
-  <div class="yp-stat" data-angle><span>Turn needed</span><strong></strong></div>
-</div>
-<p class="yp-note" aria-live="polite"></p>
-<details class="yp-method">
-  <summary>How is the percent difference calculated?</summary>
-  <ol>
-    <li><b>Line up the poses.</b> On the mat, the pelvises are placed together and neither pose is
-      turned. For shape only, B is also turned and shifted to fit A as closely as possible.</li>
-    <li><b>Measure the gap.</b> Take the distance from each point on body A to the same point on body B,
-      and average it over the whole body (as a root mean square).</li>
-    <li><b>Divide by the largest gap.</b> <span class="yp-method-scale"></span></li>
-  </ol>
-  <p class="yp-method-example"></p>
-  <p>This compares where the body is, not effort, sensation or breath. A right side and a left side count as
-    different shapes.</p>
-</details>
-
-<div class="yp-shelf">
-  <span class="yp-label">Same shape, different relationship to the floor</span>
-  <div class="yp-tiles"></div>
-</div>
-`
-
-interface Space {
-  distances: number[][]
-  points: Point2D[]
-  clusters: number[]
+function pickers(el: HTMLElement, choose: (pair: Pair) => void) {
+  const selects = Array.from(el.querySelectorAll<HTMLSelectElement>('[data-slot]'))
+  selects.forEach((select) => {
+    for (const p of catalog) select.add(new Option(p.name))
+    select.onchange = () => {
+      const next = selects.map((s) => poseByName(s.value)) as Pair
+      choose(next)
+    }
+  })
+  return (pair: Pair) => {
+    selects.forEach((select, i) => {
+      select.value = pair[i].name
+      const label = select.parentElement!.querySelector('small')
+      if (label) label.textContent = sanskrit(pair[i].name)
+    })
+  }
 }
 
-function measure(metric: FlowMetric, previous: readonly Point2D[] | null = null): Space {
-  const squared = catalog.map((a) =>
-    catalog.map((b) => (a === b ? 0 : distance2(a.q, b.q, metric))),
+const pairInputs = ['A', 'B']
+  .map(
+    (slot) =>
+      `<label class="yp-label yp-name-${slot.toLowerCase()}"><b>${slot}</b><select data-slot aria-label="Pose ${slot}"></select><small></small></label>`,
   )
-  const distances = squared.map((row) => row.map(Math.sqrt))
-  return {
-    distances,
-    points: embedDistances(squared, previous).points,
-    clusters: clusterDistances(distances, CLUSTER_COUNT),
-  }
-}
+  .join('')
 
-export interface PosesView {
-  setMetric: (metric: FlowMetric) => void
-  dispose: () => void
-}
-
-/** Two poses side by side, and where they sit among all the others. */
-export function createPosesView(root: HTMLElement): PosesView {
-  root.innerHTML = TEMPLATE
-  const q = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)!
-
-  const position = measure('position')
-  const spaces: Record<FlowMetric, Space> = { position, shape: measure('shape', position.points) }
-
-  const viewer = createViewer(q('.yp-viewer'), q<HTMLButtonElement>('.yp-link-btn'), { compare: true })
-  // The map always compares the last two poses chosen.
-  const map = createAtlas(q('.yp-map'), (pose) => {
-    if (pose !== pair[1]) show([pair[1], pose])
+export function createPosesView(
+  el: HTMLElement,
+  choose: (pair: Pair) => void,
+  change: (alignment: Alignment) => void,
+) {
+  el.innerHTML = `
+    <div class="yp-pickers">${pairInputs}</div>
+    <div class="yp-viewer"></div>
+    <div class="yp-card-foot"><span>Drag to rotate</span><button type="button" class="yp-link-btn">Reset view</button></div>
+    <div class="yp-controls"><div class="yp-segmented" role="group" aria-label="Position alignment">
+      <button type="button" data-align="position">On the mat</button><button type="button" data-align="shape">Aligned</button>
+    </div><span class="yp-quiet" data-turn></span></div>
+    <div class="yp-readout" aria-live="polite">
+      <div class="yp-stat"><span>Position gap</span><strong data-pos></strong></div>
+      <div class="yp-stat"><span>Joint rotation</span><strong data-joint></strong></div>
+    </div>
+    <p class="yp-quiet">Align the figures and watch the gap shrink. The joint angles stay the same because the bends and twists within each body haven’t changed.</p>
+    <p class="yp-note"></p>
+    <label class="yp-quiet">Highlight a joint <select data-highlight></select></label>
+    <div class="yp-tiles" role="group" aria-label="Example pairs"></div>`
+  const setPickers = pickers(el, choose)
+  const viewer = createViewer(el.querySelector('.yp-viewer')!, el.querySelector('.yp-link-btn')!, {
+    compare: true,
   })
-  // Both metrics share one scale, so their percentages can be compared: 100% is the most
-  // different pair in the catalog on the mat. Turning them to line up can only bring poses closer.
-  const largest = Math.max(...position.distances.flat())
-  const farthest = position.distances.findIndex((row) => row.includes(largest))
-  const extremes = [farthest, position.distances[farthest].indexOf(largest)].map((i) => catalog[i].name)
-  const cm = (metres: number) => `${(metres * 100).toFixed(1)} cm`
-  q('.yp-method-scale').textContent =
-    `100% is the most different pair of poses here on the mat, ${extremes.join(' and ')}, ` +
-    `${cm(largest)} apart. Both percentages use this scale.`
-
-  let metric: FlowMetric = 'position'
-  let pair: [NamedPose, NamedPose] = [poseByName('Staff, Arms Up'), poseByName('Downward Dog')]
-
-  const tiles = PRESETS.map(({ names, note }) => {
-    const poses = names.map(poseByName) as [NamedPose, NamedPose]
-    const tile = document.createElement('button')
-    tile.type = 'button'
-    tile.className = 'yp-tile'
+  const buttons = el.querySelectorAll<HTMLButtonElement>('[data-align]')
+  for (const b of buttons) b.onclick = () => change(b.dataset.align === 'shape' ? 'shape' : 'position')
+  const tiles = examples.map(([a, b, note]) => {
+    const first = poseByName(a),
+      second = poseByName(b)
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'yp-tile'
     const stills = document.createElement('i')
-    stills.append(
-      thumbnail(poses[0].q, TONES.rose, 60, 72),
-      thumbnail(poses[1].q, TONES.teal, 60, 72),
-    )
-    tile.append(stills, names.join(' & '))
-    tile.addEventListener('click', () => show(poses))
-    return { tile, poses, note }
+    stills.append(thumbnail(first.q, TONES.rose, 60, 65), thumbnail(second.q, TONES.teal, 60, 65))
+    button.append(stills, a + ' & ' + b)
+    button.onclick = () => choose([first, second])
+    el.querySelector('.yp-tiles')!.append(button)
+    return { button, first, second, note }
   })
-  q('.yp-tiles').append(...tiles.map((t) => t.tile))
-
-  function drawMap(animate: boolean) {
-    map.setState(catalog, spaces[metric].points, spaces[metric].clusters, animate)
-  }
-
-  function show(next: [NamedPose, NamedPose], animate = true) {
-    pair = next
-    const [a, b] = pair
-    const [i, j] = pair.map((pose) => catalog.indexOf(pose))
-    const alignment = align(a.q, b.q)
-
-    for (const [slot, { name }] of [['a', a], ['b', b]] as const) {
-      q(`.yp-name-${slot} span`).textContent = name
-      q(`.yp-name-${slot} small`).textContent = sanskrit(name)
-    }
-    q('.yp-map-hint').textContent = `Choose a pose to compare it with ${b.name}.`
-    const sums = { position: '', shape: '' }
-    for (const m of ['position', 'shape'] as const) {
-      const gap = spaces[m].distances[i][j]
-      const percent = Math.round((100 * gap) / largest)
-      sums[m] = `${cm(gap)} ÷ ${cm(largest)} = ${percent}%`
-      const stat = q(`[data-metric="${m}"]`)
-      stat.querySelector('strong')!.textContent = inWords(percent)
-      stat.querySelector('small')!.textContent = `${percent}% apart`
-      stat.classList.toggle('is-active', m === metric)
-    }
-    q('.yp-method-example').textContent =
-      `${a.name} and ${b.name}: ${sums.position} on the mat, and ${sums.shape} for shape only.`
-    q('[data-angle] strong').textContent = `${Math.round((alignment.angle * 180) / Math.PI)}°`
-    let about = ''
-    for (const { tile, poses, note } of tiles) {
-      const chosen = poses[0] === a && poses[1] === b
-      tile.setAttribute('aria-pressed', String(chosen))
-      if (chosen) about = note
-    }
-    q('.yp-note').textContent = about
-    map.setPair(pair)
-    viewer.setComparison(a.q, b.q, alignment, metric === 'shape', animate)
-  }
-
-  drawMap(false)
-  show(pair, false)
-
+  const highlight = el.querySelector<HTMLSelectElement>('[data-highlight]')!
+  highlight.onchange = () => viewer.highlight(highlight.value ? Number(highlight.value) : null)
+  let previous: Pair | undefined
+  let previousAlignment: Alignment | undefined
   return {
-    setMetric(next) {
-      metric = next
-      drawMap(true)
-      show(pair)
+    update(pair: Pair, alignment: Alignment) {
+      if (previous === pair && previousAlignment === alignment) return
+      const [a, b] = pair
+      setPickers(pair)
+      const r = comparePoses(a.q, b.q, { ...defaults, alignment })
+      const aligned = alignment === 'shape'
+      for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.align === alignment))
+      el.querySelector('[data-pos]')!.textContent = (100 * r.position).toFixed(1) + ' cm'
+      el.querySelector('[data-joint]')!.textContent = degrees(r.articulation)
+      el.querySelector('[data-turn]')!.textContent = 'Whole-body turn to align · ' + degrees(r.alignment.angle)
+      const joints = r.joints.sort((a, b) => b.angle - a.angle)
+      let note =
+        a === b
+          ? 'Both figures show the same pose.'
+          : 'The largest joint difference is at the ' +
+            joints[0].name.toLowerCase() +
+            ' (' +
+            degrees(joints[0].angle) +
+            ').'
+      for (const tile of tiles) {
+        const active = (a === tile.first && b === tile.second) || (a === tile.second && b === tile.first)
+        tile.button.setAttribute('aria-pressed', String(active))
+        if (active) note = tile.note
+      }
+      el.querySelector('.yp-note')!.textContent = note
+      el.querySelector('canvas')!.setAttribute(
+        'aria-label',
+        a.name +
+          ' and ' +
+          b.name +
+          (aligned ? ', aligned.' : ', side by side.') +
+          ' Use the arrow keys to rotate, plus and minus to zoom.',
+      )
+      if (previous !== pair) {
+        highlight.replaceChildren(
+          new Option('None', ''),
+          ...joints.map((j) => new Option(j.name + ' · ' + degrees(j.angle), String(j.index))),
+        )
+        viewer.highlight(null)
+      }
+      viewer.setComparison(a.q, b.q, r.alignment, aligned, !!previous)
+      previous = pair
+      previousAlignment = alignment
     },
-    dispose() {
-      viewer.dispose()
-      map.dispose()
-    },
+    dispose: viewer.dispose,
   }
+}
+
+export function createMapView(el: HTMLElement, choose: (pair: Pair) => void) {
+  el.innerHTML = `
+    <div class="yp-controls" data-map-controls>
+      <div class="yp-segmented" role="group" aria-label="Map distance">
+        <button type="button" data-measure="rotation">Joint rotation</button>
+        <button type="button" data-measure="position">Body shape</button>
+      </div>
+      <span class="yp-quiet" data-method></span>
+    </div>
+    <div class="yp-match" aria-live="polite"><span></span><button type="button" class="yp-link-btn"></button><a href="#yp-compare">View pair ↑</a></div>
+    <div class="yp-map"><canvas role="img" aria-label="Pose map. Use the menus below to select any two poses."></canvas><div class="yp-tooltip" hidden></div></div>
+    <p class="yp-quiet">Choose a dot to replace B, or select either pose below.</p>
+    <div class="yp-pickers">${pairInputs}</div>`
+  let pair = initialPair
+  const map = createAtlas(el.querySelector('.yp-map')!, (p) => choose([pair[0], p]))
+  const setPickers = pickers(el, choose)
+  const table = distanceTable(catalog, catalog)
+  let coords: Point2D[] | null = null
+  const buttons = el.querySelectorAll<HTMLButtonElement>('[data-measure]')
+  const rotation: ComparisonSettings = { ...defaults, measure: 'rotation' }
+  const shape: ComparisonSettings = { ...defaults, measure: 'position', alignment: 'shape' }
+  let settings = rotation
+  let previous: ComparisonSettings | undefined
+  let squared: number[][]
+  for (const button of buttons)
+    button.onclick = () => update(pair, button.dataset.measure === 'rotation' ? rotation : shape)
+  function update(next: Pair, mode = settings) {
+    settings = mode
+    pair = next
+    setPickers(pair)
+    if (settings !== previous) {
+      for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.measure === settings.measure))
+      el.querySelector('[data-method]')!.textContent =
+        settings === rotation ? 'Turns at the joints, in degrees' : 'Gap after aligning the bodies, in centimeters'
+      squared = table(settings)
+      coords = embedDistances(squared, coords).points
+      map.setState(
+        catalog,
+        coords,
+        clusterDistances(
+          squared.map((r) => r.map(Math.sqrt)),
+          CLUSTER_COUNT,
+        ),
+      )
+      previous = settings
+    }
+    map.setPair(pair)
+    const i = catalog.indexOf(pair[0])
+    const row = squared[i]
+    const j = row.reduce((best, v, k) => (k !== i && (best === i || v < row[best]) ? k : best), 0)
+    const nearest = catalog[j]
+    const btn = el.querySelector<HTMLButtonElement>('.yp-match button')!
+    btn.textContent =
+      'Closest to ' +
+      pair[0].name +
+      ' · ' +
+      nearest.name +
+      ' (' +
+      formatDistance(Math.sqrt(row[j]), settings) +
+      ')'
+    btn.onclick = () => choose([pair[0], nearest])
+    el.querySelector('.yp-match span')!.textContent =
+      'Pair gap · ' + formatDistance(Math.sqrt(row[catalog.indexOf(pair[1])]), settings)
+  }
+  return { update, showRotation: () => update(pair, rotation), dispose: map.dispose }
 }

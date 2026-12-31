@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { distance2, type FlowMetric } from '../geometry'
+import { defaults, distance2 as measure2, type Alignment } from '../geometry'
 import { HANDS } from '../choreography'
 import { poseByName, sanskrit } from '../data'
 import { flows, type FlowFrame as Frame } from '../flows'
 import { skeleton } from '../rig'
+const distance2 = (a: Frame['q'], b: Frame['q'], alignment: Alignment) =>
+  measure2(a, b, { ...defaults, alignment })
 
-it('names every flow uniquely, with a caption for each geometry and a cover on its path', () => {
+it('names every flow uniquely, with a movement caption and a cover on its path', () => {
   expect(new Set(flows.map((f) => f.name)).size).toBe(flows.length)
   for (const { name, cover, caption, frames } of flows) {
-    expect(frames.some((f) => f.landmark === cover), name).toBe(true)
-    expect(caption.position && caption.shape, name).toBeTruthy()
+    expect(
+      frames.some((f) => f.landmark === cover),
+      name,
+    ).toBe(true)
+    expect(caption, name).toBeTruthy()
   }
 })
 
@@ -47,18 +52,28 @@ describe.each(flows)('$name', ({ frames }) => {
   })
 })
 
-const between = (a: Frame, b: Frame, metric: FlowMetric) => Math.sqrt(distance2(a.q, b.q, metric))
+const between = (a: Frame, b: Frame, metric: Alignment) => Math.sqrt(distance2(a.q, b.q, metric))
 
 describe('planted hands', () => {
   // From the first lunge to the last pose on the hands, leaving out each Warrior between.
   it.each([
     ['Sun Salutation A', [[9.1, 20.4]]],
-    ['Sun Salutation B', [[9.2, 18.1], [23.5, 32.4], [37.8, 49.1]]],
+    [
+      'Sun Salutation B',
+      [
+        [9.2, 18.1],
+        [23.5, 32.4],
+        [37.8, 49.1],
+      ],
+    ],
   ])('stay still in %s', (name, spans) => {
     for (const frame of flows.find((f) => f.name === name)!.frames) {
       if (!spans.some(([start, end]) => frame.time >= start && frame.time <= end)) continue
       const { p } = place(frame)
-      for (const [j, side] of [[20, 1], [21, -1]]) {
+      for (const [j, side] of [
+        [20, 1],
+        [21, -1],
+      ]) {
         const hand = new Vector3(side * HANDS[0], HANDS[1], HANDS[2])
         expect(p[j].distanceTo(hand), `hand at ${frame.time}`).toBeLessThan(0.003)
       }
@@ -67,7 +82,7 @@ describe('planted hands', () => {
 })
 
 /** Distance travelled through pose space, however fast the flow is performed. */
-function pathLength(frames: readonly Frame[], metric: FlowMetric): number {
+function pathLength(frames: readonly Frame[], metric: Alignment): number {
   let length = 0
   for (let i = 1; i < frames.length; i++) {
     length += Math.sqrt(distance2(frames[i - 1].q, frames[i].q, metric))
@@ -87,7 +102,7 @@ describe('Sun Salutation A', () => {
 
   it('folds Low Plank back near Mountain modulo SO(3), and travels less', () => {
     const plank = frames.find((f) => f.landmark === 'Low Plank')!
-    const gap = (metric: FlowMetric) => Math.sqrt(distance2(frames[0].q, plank.q, metric))
+    const gap = (metric: Alignment) => Math.sqrt(distance2(frames[0].q, plank.q, metric))
     expect(gap('position')).toBeCloseTo(0.65, 2)
     expect(gap('shape')).toBeCloseTo(0.17, 2)
     expect(pathLength(frames, 'position')).toBeCloseTo(7.78, 1)
@@ -106,7 +121,10 @@ describe('Sun Salutation B', () => {
   })
 
   it('stands in Warrior I with the front knee over the ankle and the back leg straight', () => {
-    for (const [frame, front, rear] of [[left, 0, 1], [right, 1, 0]] as const) {
+    for (const [frame, front, rear] of [
+      [left, 0, 1],
+      [right, 1, 0],
+    ] as const) {
       const { p } = place(frame)
       expect(Math.abs(p[4 + front].z - p[7 + front].z)).toBeLessThan(0.05)
       const [thigh, shin] = [p[4 + rear].clone().sub(p[1 + rear]), p[7 + rear].clone().sub(p[4 + rear])]

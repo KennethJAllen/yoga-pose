@@ -1,29 +1,16 @@
 import { Quaternion, Vector3 } from 'three'
-import {
-  offsets,
-  parents,
-  skeleton,
-  type PoseRotations,
-  type SkeletonState,
-} from './rig'
+import { bodyTree, framedPose, names, type PoseRotations, type FramedPose } from './rig'
 
-export type FlowMetric = 'position' | 'shape'
+export type Alignment = 'position' | 'shape'
+export interface ComparisonSettings {
+  measure: 'position' | 'rotation' | 'combined'
+  alignment: Alignment
+  scale: number // metres per radian
+}
 
-const branches: Vector3[][] = parents.map(() => [])
-parents.forEach((parent, j) => {
-  if (parent >= 0) branches[parent].push(offsets[j])
-})
-// Extend the five leaf frames to the display tips (metres).
-branches[10].push(new Vector3(0, 0, 0.054))
-branches[11].push(new Vector3(0, 0, 0.054))
-branches[15].push(new Vector3(0, 0.179, 0))
-branches[20].push(new Vector3(0.155, 0, 0))
-branches[21].push(new Vector3(-0.155, 0, 0))
-
-export const lengths: readonly number[] = branches.map((edges) =>
-  edges.reduce((s, v) => s + v.length(), 0),
-)
-export const bodyLength: number = lengths.reduce((s, l) => s + l, 0)
+export const defaults: ComparisonSettings = { measure: 'position', alignment: 'position', scale: 0.3 }
+export const lengths = names.map((_, j) => bodyTree.edges.reduce((s, e) => (e.from === j ? s + e.length : s), 0))
+export const bodyLength = bodyTree.length
 
 // Two-point Gauss-Legendre nodes on [0, 1] integrate squared linear displacement exactly.
 const gauss = [0.5 - Math.sqrt(3) / 6, 0.5 + Math.sqrt(3) / 6] as const
@@ -41,8 +28,8 @@ interface CenteredGauss {
   centroid: Vector3
 }
 
-interface CachedSample extends SkeletonState {
-  position?: number[][]
+interface CachedSample extends FramedPose {
+  joints?: Quaternion[]
   gauss?: GaussPoint[]
   centered?: CenteredGauss
 }
@@ -52,48 +39,21 @@ const cache = new WeakMap<PoseRotations, CachedSample>()
 function sampleOf(q: PoseRotations): CachedSample {
   let sample = cache.get(q)
   if (!sample) {
-    const sk = skeleton(q)
-    for (const r of sk.world) r.normalize()
-    sample = sk
+    sample = framedPose(q)
     cache.set(q, sample)
   }
   return sample
 }
 
-function positionFeatures({ p, world }: SkeletonState): number[][] {
-  return branches.map((edges, j) => {
-    const coords: number[] = []
-    for (const edge of edges) {
-      const delta = edge.clone().applyQuaternion(world[j])
-      const scale = Math.sqrt(edge.length() / (2 * bodyLength))
-      for (const t of gauss) {
-        coords.push(
-          (p[j].x + t * delta.x) * scale,
-          (p[j].y + t * delta.y) * scale,
-          (p[j].z + t * delta.z) * scale,
-        )
-      }
-    }
-    return coords
-  })
-}
-
-function gaussPoints({ p, world }: SkeletonState): GaussPoint[] {
+function gaussPoints({ segments }: FramedPose): GaussPoint[] {
   const pts: GaussPoint[] = []
-  branches.forEach((edges, j) => {
-    for (const edge of edges) {
-      const delta = edge.clone().applyQuaternion(world[j])
-      const w = edge.length() / (2 * bodyLength)
-      for (const t of gauss) {
-        pts.push({
-          x: p[j].x + t * delta.x,
-          y: p[j].y + t * delta.y,
-          z: p[j].z + t * delta.z,
-          w,
-        })
-      }
+  for (const { edge, start, end } of segments) {
+    const w = edge.length / (2 * bodyLength)
+    for (const t of gauss) {
+      const { x, y, z } = start.clone().lerp(end, t)
+      pts.push({ x, y, z, w })
     }
-  })
+  }
   return pts
 }
 
@@ -284,18 +244,133 @@ export function quotientDistance2(a: PoseRotations, b: PoseRotations): number {
 export function positionDistance2(a: PoseRotations, b: PoseRotations): number {
   const sa = sampleOf(a)
   const sb = sampleOf(b)
-  const xa = (sa.position ??= positionFeatures(sa))
-  const xb = (sb.position ??= positionFeatures(sb))
+  const xa = (sa.gauss ??= gaussPoints(sa))
+  const xb = (sb.gauss ??= gaussPoints(sb))
   let sum = 0
-  for (let j = 0; j < xa.length; j++) {
-    for (let k = 0; k < xa[j].length; k++) {
-      const diff = xa[j][k] - xb[j][k]
-      sum += diff * diff
-    }
+  for (let i = 0; i < xa.length; i++) {
+    const u = xa[i],
+      v = xb[i]
+    sum += u.w * ((u.x - v.x) ** 2 + (u.y - v.y) ** 2 + (u.z - v.z) ** 2)
   }
   return sum
 }
 
-export function distance2(a: PoseRotations, b: PoseRotations, metric: FlowMetric): number {
-  return metric === 'shape' ? quotientDistance2(a, b) : positionDistance2(a, b)
+// Compare net chest and head turns independently of how the rig splits the spine.
+export const regions = ['Arms', 'Legs', 'Torso', 'Head'] as const
+export type BodyRegion = (typeof regions)[number]
+
+export const relationships = [
+  { parent: 0, index: 9, name: 'Torso', region: 'Torso', group: 'torso' },
+  { parent: 9, index: 15, name: 'Head', region: 'Head', group: 'head' },
+  ...bilateral(0, 0, 1, 'hip', 'Legs'),
+  ...bilateral(1, 2, 4, 'knee', 'Legs'),
+  ...bilateral(4, 5, 7, 'ankle', 'Legs'),
+  ...bilateral(9, 9, 16, 'shoulder', 'Arms'),
+  ...bilateral(16, 17, 18, 'elbow', 'Arms'),
+  ...bilateral(18, 19, 20, 'hand', 'Arms'),
+] as const
+
+function bilateral(leftParent: number, rightParent: number, left: number, name: string, region: BodyRegion) {
+  const group = name + 's'
+  return [
+    { parent: leftParent, index: left, name: 'Left ' + name, region, group },
+    { parent: rightParent, index: left + 1, name: 'Right ' + name, region, group },
+  ]
+}
+
+function localFrames(p: CachedSample) {
+  return (p.joints ??= relationships.map(({ parent, index: j }) =>
+    p.world[parent].clone().invert().multiply(p.world[j]).normalize(),
+  ))
+}
+
+// Principal angle from the shorter quaternion chord. Stable near zero and at π.
+export function angle(a: Quaternion, b: Quaternion): number {
+  const sign = a.dot(b) < 0 ? -1 : 1
+  const chord2 =
+    (a.w - sign * b.w) ** 2 + (a.x - sign * b.x) ** 2 + (a.y - sign * b.y) ** 2 + (a.z - sign * b.z) ** 2
+  return 4 * Math.asin(Math.sqrt(chord2) / 2)
+}
+
+/** Optional output contains each joint's contribution to the squared RMS step. */
+export function articulation2(a: PoseRotations, b: PoseRotations, contributions?: number[]) {
+  const x = localFrames(sampleOf(a)),
+    y = localFrames(sampleOf(b))
+  let sum = 0
+  for (let i = 0; i < x.length; i++) {
+    const square = angle(x[i], y[i]) ** 2
+    if (contributions) contributions[i] = square / x.length
+    sum += square
+  }
+  return sum / x.length
+}
+
+export function metric2(position2: number, rotation2: number, settings: ComparisonSettings) {
+  switch (settings.measure) {
+    case 'position':
+      return position2
+    case 'rotation':
+      return rotation2
+    case 'combined':
+      return position2 / settings.scale ** 2 + rotation2
+  }
+}
+
+export function distance2(a: PoseRotations, b: PoseRotations, settings: ComparisonSettings): number {
+  const x =
+    settings.measure === 'rotation'
+      ? 0
+      : settings.alignment === 'shape'
+        ? quotientDistance2(a, b)
+        : positionDistance2(a, b)
+  return metric2(x, settings.measure === 'position' ? 0 : articulation2(a, b), settings)
+}
+
+/** Exact integrals of squared position and frame errors on one rigid segment.
+ * d and e are the endpoint displacement vectors after any whole-body alignment. */
+export function segmentErrors(length: number, d: Vector3, e: Vector3, turn: number) {
+  return {
+    position2: (length * (d.lengthSq() + d.dot(e) + e.lengthSq())) / 3,
+    orientation2: length * turn ** 2,
+  }
+}
+
+export function comparePoses(a: PoseRotations, b: PoseRotations, settings = defaults) {
+  const alignment = align(a, b)
+  const aligned = settings.alignment === 'shape'
+  const position2 = aligned ? alignment.distance2 : positionDistance2(a, b)
+  const rotation2 = articulation2(a, b)
+  const pa = sampleOf(a),
+    pb = sampleOf(b)
+  const x = localFrames(pa),
+    y = localFrames(pb)
+  const joints = relationships.map(({ index, name }, i) => ({ index, name, angle: angle(x[i], y[i]) }))
+  const edges = pa.segments.map(({ edge, frame, start, end }, i) => {
+    const other = pb.segments[i]
+    const delta = (u: Vector3, v: Vector3) => {
+      const z = v.clone()
+      if (aligned) z.sub(alignment.centroidB).applyQuaternion(alignment.rotation).add(alignment.centroidA)
+      return z.sub(u)
+    }
+    const d = delta(start, other.start),
+      e = delta(end, other.end)
+    const r = aligned ? other.frame.clone().premultiply(alignment.rotation) : other.frame
+    const turn = angle(frame, r)
+    const integral = segmentErrors(edge.length, d, e, turn)
+    return {
+      edge,
+      turn,
+      orientation2: integral.orientation2 / bodyLength,
+      position2: integral.position2 / bodyLength,
+    }
+  })
+  return {
+    alignment,
+    joints,
+    edges,
+    position: Math.sqrt(position2),
+    articulation: Math.sqrt(rotation2),
+    orientation: Math.sqrt(edges.reduce((s, e) => s + e.orientation2, 0)),
+    combined: Math.hypot(Math.sqrt(position2) / settings.scale, Math.sqrt(rotation2)),
+  }
 }

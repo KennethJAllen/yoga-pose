@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
-import type { PoseRotations } from './rig'
+import { skeleton, type PoseRotations } from './rig'
 import type { AlignmentResult } from './geometry'
 import {
   TONES,
@@ -16,6 +16,7 @@ import {
   type Camera,
   type Figure,
   type Tones,
+  type PaintOptions,
 } from './figure'
 
 const ELEVATION = 0.16
@@ -27,7 +28,8 @@ const MAT = { width: 0.72, length: 1.9, middle: -0.37 }
 
 export interface PoseViewer {
   /** Show one pose with its pelvis at `root`, on a mat that stays still. */
-  position: (q: PoseRotations, root: Vector3) => void
+  position: (q: PoseRotations, root: Vector3, regional?: PaintOptions['regional']) => void
+  highlight: (joint: number | null) => void
   setComparison: (
     qA: PoseRotations,
     qB: PoseRotations,
@@ -76,10 +78,7 @@ export function createViewer(
   const canvas = document.createElement('canvas')
   canvas.tabIndex = 0
   canvas.setAttribute('role', 'img')
-  canvas.setAttribute(
-    'aria-label',
-    'Yoga figure. Drag or use arrow keys to rotate, plus and minus to zoom.',
-  )
+  canvas.setAttribute('aria-label', 'Yoga figure. Drag or use arrow keys to rotate, plus and minus to zoom.')
   container.prepend(canvas)
   const ctx = canvas.getContext('2d')!
   // Each figure is painted on its own layer, then overprinted onto the stage.
@@ -91,9 +90,10 @@ export function createViewer(
   let turn = 0
   let elevation = ELEVATION
   let zoom = 1
-  let single: { q: PoseRotations; root: Vector3 } | null = null
+  let single: { q: PoseRotations; root: Vector3; regional?: PaintOptions['regional'] } | null = null
   let from: Comparison | null = null
   let to: Comparison | null = null
+  let highlight: number | null = null
   let shown: Comparison | null = null
   let raf = 0
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -140,7 +140,12 @@ export function createViewer(
     ctx.globalCompositeOperation = 'destination-over'
     ctx.fillStyle = SHADOW
     paintShadow(ctx, fig, frame)
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => {
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([x, z]) => {
       const c = new Vector3((x * MAT.width) / 2, 0, (z * MAT.length) / 2)
       return [frame.x + c.dot(right) * frame.scale, frame.y - c.dot(up) * frame.scale] as const
     })
@@ -155,11 +160,12 @@ export function createViewer(
     ctx.globalCompositeOperation = 'source-over'
   }
 
-  function print(frame: Frame, fig: Figure, tones: Tones, gap = 1) {
+  function print(frame: Frame, fig: Figure, tones: Tones, gap = 1, regional?: PaintOptions['regional']) {
     ink.clearRect(0, 0, width, height)
     paintFigure(ink, fig, {
       ...frame,
       tones,
+      regional,
       gap: Math.max(1.2, 0.0125 * frame.scale) * gap,
     })
     ctx.globalCompositeOperation = 'multiply'
@@ -176,7 +182,7 @@ export function createViewer(
     // One fixed scale for the whole flow, so the dancer never appears to grow or shrink.
     const scale = Math.min(height / 2.45, width / 2.5) * zoom
     const frame = { camera, scale, x: width / 2, y: height / 2 + scale * 0.98 }
-    print(frame, fig, TONES.rose)
+    print(frame, fig, TONES.rose, 1, single.regional)
     mat(frame, fig)
   }
 
@@ -203,15 +209,16 @@ export function createViewer(
     const apart = place(figB, b, (total - wB) / 2).add(centroidB)
     const together = posA.clone().add(centroidA)
     moveFigure(figA, posA)
-    moveFigure(figB, apart.lerp(together, t), new Quaternion().slerp(rotation, t), centroidB)
+    const turnB = new Quaternion().slerp(rotation, t)
+    const posB = apart.lerp(together, t)
+    moveFigure(figB, posB, turnB, centroidB)
 
     const [ea, eb] = [extent(figA, right, up), extent(figB, right, up)]
     const x0 = Math.min(ea.x0, eb.x0)
     const x1 = Math.max(ea.x1, eb.x1)
     const y0 = Math.min(ea.y0, eb.y0, -Math.max(discRadius(a), discRadius(b)) * camera.toward.y)
     const y1 = Math.max(ea.y1, eb.y1)
-    const scale =
-      Math.min(width / Math.max(1.5, x1 - x0 + 0.2), height / Math.max(1.5, y1 - y0 + 0.24)) * zoom
+    const scale = Math.min(width / Math.max(1.5, x1 - x0 + 0.2), height / Math.max(1.5, y1 - y0 + 0.24)) * zoom
     const frame = {
       camera,
       scale,
@@ -221,6 +228,20 @@ export function createViewer(
     const tint = (a: Tones, b: Tones): Tones => ({ near: mix(a.near, b.near, t), far: mix(a.far, b.far, t) })
     print(frame, figA, tint(TONES.rose, TONES.roseInk), 1 - t)
     print(frame, figB, tint(TONES.teal, TONES.tealInk), 1 - t)
+    if (highlight !== null) {
+      const ring = (point: Vector3, color: string) => {
+        ctx.beginPath()
+        ctx.arc(frame.x + scale * point.dot(right), frame.y - scale * point.dot(up), 11, 0, 2 * Math.PI)
+        ctx.lineWidth = 5
+        ctx.strokeStyle = '#fff'
+        ctx.stroke()
+        ctx.lineWidth = 2.5
+        ctx.strokeStyle = color
+        ctx.stroke()
+      }
+      ring(skeleton(qA).p[highlight].add(posA), '#a62055')
+      ring(skeleton(qB).p[highlight].sub(centroidB).applyQuaternion(turnB).add(posB), '#156276')
+    }
     floorDisc(frame, figA, 1)
     floorDisc(frame, figB, 1 - t)
   }
@@ -237,7 +258,10 @@ export function createViewer(
     height = container.clientHeight
     if (!width || !height) return
     const dpr = Math.min(devicePixelRatio, 3)
-    for (const [c, g] of [[canvas, ctx], [layer, ink]] as const) {
+    for (const [c, g] of [
+      [canvas, ctx],
+      [layer, ink],
+    ] as const) {
       c.width = Math.round(width * dpr)
       c.height = Math.round(height * dpr)
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -295,8 +319,12 @@ export function createViewer(
   })
 
   return {
-    position(q, root) {
-      single = { q, root }
+    highlight(index) {
+      highlight = index
+      draw()
+    },
+    position(q, root, regional) {
+      single = { q, root, regional }
       draw()
     },
     setComparison(qA, qB, alignment, aligned, animate = true) {
