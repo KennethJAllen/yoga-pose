@@ -9,8 +9,6 @@ export const palette: Record<BodyRegion, string> = {
   Head: '#7862BD',
 }
 
-export const markerColor = (region: BodyRegion | null) => (region ? palette[region] : '#596573')
-
 export function movementTones(a: Movement, b: Movement, t: number): Record<BodyRegion, Tones> {
   function tones(region: BodyRegion) {
     const share = a.dominant ? a.shares[region] * (1 - t) + b.shares[region] * t : 0

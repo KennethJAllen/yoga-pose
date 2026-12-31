@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
-import { bodyTree, framedPose, names, type PoseRotations, type FramedPose } from './rig'
+import { bodyTree, framedPose, names, type PoseRotations, type BodyEdge, type FramedPose } from './rig'
 
 export type Alignment = 'position' | 'shape'
 export interface ComparisonSettings {
@@ -29,7 +29,7 @@ interface CenteredGauss {
 }
 
 interface CachedSample extends FramedPose {
-  joints?: Quaternion[]
+  field?: Quaternion[]
   gauss?: GaussPoint[]
   centered?: CenteredGauss
 }
@@ -255,33 +255,29 @@ export function positionDistance2(a: PoseRotations, b: PoseRotations): number {
   return sum
 }
 
-// Compare net chest and head turns independently of how the rig splits the spine.
 export const regions = ['Arms', 'Legs', 'Torso', 'Head'] as const
 export type BodyRegion = (typeof regions)[number]
 
-export const relationships = [
-  { parent: 0, index: 9, name: 'Torso', region: 'Torso', group: 'torso' },
-  { parent: 9, index: 15, name: 'Head', region: 'Head', group: 'head' },
-  ...bilateral(0, 0, 1, 'hip', 'Legs'),
-  ...bilateral(1, 2, 4, 'knee', 'Legs'),
-  ...bilateral(4, 5, 7, 'ankle', 'Legs'),
-  ...bilateral(9, 9, 16, 'shoulder', 'Arms'),
-  ...bilateral(16, 17, 18, 'elbow', 'Arms'),
-  ...bilateral(18, 19, 20, 'hand', 'Arms'),
-] as const
-
-function bilateral(leftParent: number, rightParent: number, left: number, name: string, region: BodyRegion) {
-  const group = name + 's'
-  return [
-    { parent: leftParent, index: left, name: 'Left ' + name, region, group },
-    { parent: rightParent, index: left + 1, name: 'Right ' + name, region, group },
-  ]
+// Attribute the length on each outgoing branch to the frame that carries it.
+export function regionOf({ from }: BodyEdge): BodyRegion {
+  if (from === 12 || from === 15) return 'Head'
+  if (from >= 13) return 'Arms'
+  if (from === 0 || from === 3 || from === 6 || from === 9) return 'Torso'
+  return 'Legs'
 }
 
-function localFrames(p: CachedSample) {
-  return (p.joints ??= relationships.map(({ parent, index: j }) =>
-    p.world[parent].clone().invert().multiply(p.world[j]).normalize(),
-  ))
+export function segmentName({ from, to }: BodyEdge) {
+  return bodyTree.vertices[from] + ' → ' + bodyTree.vertices[to]
+}
+
+// Express the orientation field in the pelvis frame. Local joint rotations
+// are only coordinates for constructing this field by forward kinematics.
+function field(p: CachedSample) {
+  if (!p.field) {
+    const inverse = p.world[0].clone().invert()
+    p.field = p.world.map((r) => inverse.clone().multiply(r).normalize())
+  }
+  return p.field
 }
 
 // Principal angle from the shorter quaternion chord. Stable near zero and at π.
@@ -292,17 +288,18 @@ export function angle(a: Quaternion, b: Quaternion): number {
   return 4 * Math.asin(Math.sqrt(chord2) / 2)
 }
 
-/** Optional output contains each joint's contribution to the squared RMS step. */
-export function articulation2(a: PoseRotations, b: PoseRotations, contributions?: number[]) {
-  const x = localFrames(sampleOf(a)),
-    y = localFrames(sampleOf(b))
+/** Exact length average of squared turns for a piecewise constant field.
+ * Optional contributions are the integrals on the individual edges, divided by L. */
+export function orientationDistance2(a: PoseRotations, b: PoseRotations, contributions?: number[]) {
+  const x = field(sampleOf(a)),
+    y = field(sampleOf(b))
   let sum = 0
-  for (let i = 0; i < x.length; i++) {
-    const square = angle(x[i], y[i]) ** 2
-    if (contributions) contributions[i] = square / x.length
-    sum += square
+  for (const [i, { from, length }] of bodyTree.edges.entries()) {
+    const term = (length / bodyLength) * angle(x[from], y[from]) ** 2
+    if (contributions) contributions[i] = term
+    sum += term
   }
-  return sum / x.length
+  return sum
 }
 
 export function metric2(position2: number, rotation2: number, settings: ComparisonSettings) {
@@ -323,7 +320,7 @@ export function distance2(a: PoseRotations, b: PoseRotations, settings: Comparis
       : settings.alignment === 'shape'
         ? quotientDistance2(a, b)
         : positionDistance2(a, b)
-  return metric2(x, settings.measure === 'position' ? 0 : articulation2(a, b), settings)
+  return metric2(x, settings.measure === 'position' ? 0 : orientationDistance2(a, b), settings)
 }
 
 /** Exact integrals of squared position and frame errors on one rigid segment.
@@ -339,13 +336,11 @@ export function comparePoses(a: PoseRotations, b: PoseRotations, settings = defa
   const alignment = align(a, b)
   const aligned = settings.alignment === 'shape'
   const position2 = aligned ? alignment.distance2 : positionDistance2(a, b)
-  const rotation2 = articulation2(a, b)
   const pa = sampleOf(a),
     pb = sampleOf(b)
-  const x = localFrames(pa),
-    y = localFrames(pb)
-  const joints = relationships.map(({ index, name }, i) => ({ index, name, angle: angle(x[i], y[i]) }))
-  const edges = pa.segments.map(({ edge, frame, start, end }, i) => {
+  const x = field(pa),
+    y = field(pb)
+  const edges = pa.segments.map(({ edge, start, end }, i) => {
     const other = pb.segments[i]
     const delta = (u: Vector3, v: Vector3) => {
       const z = v.clone()
@@ -354,8 +349,7 @@ export function comparePoses(a: PoseRotations, b: PoseRotations, settings = defa
     }
     const d = delta(start, other.start),
       e = delta(end, other.end)
-    const r = aligned ? other.frame.clone().premultiply(alignment.rotation) : other.frame
-    const turn = angle(frame, r)
+    const turn = angle(x[edge.from], y[edge.from])
     const integral = segmentErrors(edge.length, d, e, turn)
     return {
       edge,
@@ -364,13 +358,12 @@ export function comparePoses(a: PoseRotations, b: PoseRotations, settings = defa
       position2: integral.position2 / bodyLength,
     }
   })
+  const orientation = Math.sqrt(edges.reduce((s, e) => s + e.orientation2, 0))
   return {
     alignment,
-    joints,
     edges,
     position: Math.sqrt(position2),
-    articulation: Math.sqrt(rotation2),
-    orientation: Math.sqrt(edges.reduce((s, e) => s + e.orientation2, 0)),
-    combined: Math.hypot(Math.sqrt(position2) / settings.scale, Math.sqrt(rotation2)),
+    orientation,
+    combined: Math.hypot(Math.sqrt(position2) / settings.scale, orientation),
   }
 }

@@ -1,26 +1,24 @@
-import { articulation2, relationships, regions, type BodyRegion } from './geometry'
+import { orientationDistance2, regionOf, regions, type BodyRegion } from './geometry'
+import { bodyTree } from './rig'
 import type { FlowFrame } from './flows'
 
 export type Shares = Record<BodyRegion, number>
 
 export interface Movement {
-  /** Raw joint contributions to the squared step starting at this sample. */
-  jointSquares: number[]
+  /** Length-weighted segment contributions to the squared step starting at this sample. */
+  edgeSquares: number[]
   shares: Shares
   dominant: BodyRegion | null
   explanation: string
 }
 
 export interface FlowAnalysis {
-  fromStart: number[]
-  traveled: number[]
   movement: Movement[]
 }
 
-function describe(groups: Map<string, number>) {
-  const [[first, share], [second]] = [...groups].sort((a, b) => b[1] - a[1])
-  if (share >= 0.5) return 'Most of the change is at the ' + first + '.'
-  return 'The ' + first + ' and ' + second + ' are changing together.'
+function describe(region: BodyRegion) {
+  const verb = region === 'Arms' || region === 'Legs' ? 'account' : 'accounts'
+  return 'The ' + region.toLowerCase() + ' ' + verb + ' for the largest share of the turn.'
 }
 
 const cache = new WeakMap<readonly FlowFrame[], FlowAnalysis>()
@@ -30,44 +28,37 @@ const cache = new WeakMap<readonly FlowFrame[], FlowAnalysis>()
 export function analyzeFlow(frames: readonly FlowFrame[]): FlowAnalysis {
   const cached = cache.get(frames)
   if (cached) return cached
-  const traveled = [0]
-  const fromStart = frames.map((f) => Math.sqrt(articulation2(frames[0].q, f.q)))
   const raw = frames.map((frame, i) => {
     const squares: number[] = []
     const next = frames[i + 1]
-    const step = Math.sqrt(articulation2(frame.q, next?.q ?? frame.q, squares))
-    if (next) traveled.push(traveled[i] + step)
+    const step = Math.sqrt(orientationDistance2(frame.q, next?.q ?? frame.q, squares))
     return { squares, still: step < 1e-8 }
   })
 
   let pose = ''
-  const movement = raw.map(({ squares: jointSquares, still }, i): Movement => {
+  const movement = raw.map(({ squares: edgeSquares, still }, i): Movement => {
     pose = frames[i].landmark ?? pose
     const shares: Shares = { Arms: 0, Legs: 0, Torso: 0, Head: 0 }
     if (still)
       return {
-        jointSquares,
+        edgeSquares,
         shares,
         dominant: null,
         explanation: pose ? 'Holding ' + pose + '.' : 'Holding still.',
       }
 
-    const weighted = relationships.map((_, j) => {
+    let total = 0
+    bodyTree.edges.forEach((edge, j) => {
       let sum = 0
       for (let k = Math.max(0, i - 4); k <= Math.min(raw.length - 1, i + 4); k++) sum += raw[k].squares[j]
-      return sum
+      shares[regionOf(edge)] += sum
+      total += sum
     })
-    const total = weighted.reduce((a, b) => a + b, 0)
-    const groups = new Map<string, number>()
-    relationships.forEach(({ region, group }, j) => {
-      const share = weighted[j] / total
-      shares[region] += share
-      groups.set(group, (groups.get(group) ?? 0) + share)
-    })
+    for (const region of regions) shares[region] /= total
     const dominant = regions.reduce((a, b) => (shares[b] > shares[a] ? b : a))
-    return { jointSquares, shares, dominant, explanation: describe(groups) }
+    return { edgeSquares, shares, dominant, explanation: describe(dominant) }
   })
-  const result = { fromStart, traveled, movement }
+  const result = { movement }
   cache.set(frames, result)
   return result
 }

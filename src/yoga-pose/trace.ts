@@ -1,8 +1,7 @@
 import { embedDistances, type Point2D } from './mds'
-import { articulation2 } from './geometry'
+import { orientationDistance2 } from './geometry'
 import type { FlowFrame } from './flows'
 import type { Movement } from './flow-analysis'
-import { markerColor } from './flow-colors'
 
 const projections = new WeakMap<readonly FlowFrame[], Point2D[]>()
 function projectFlow(frames: readonly FlowFrame[]): Point2D[] {
@@ -13,7 +12,7 @@ function projectFlow(frames: readonly FlowFrame[]): Point2D[] {
     { length: count },
     (_, i) => frames[Math.round((i * (frames.length - 1)) / (count - 1))],
   )
-  const distances = (f: FlowFrame) => anchors.map((a) => articulation2(f.q, a.q))
+  const distances = (f: FlowFrame) => anchors.map((a) => orientationDistance2(f.q, a.q))
   const { project } = embedDistances(anchors.map(distances))
   const points = frames.map((f) => project(distances(f)))
   projections.set(frames, points)
@@ -58,9 +57,10 @@ function labelPath(
   w: number,
   h: number,
 ) {
-  const stops = keyPoses(frames).filter(({ first }) => first)
+  const visits = keyPoses(frames)
+  const stops = visits.filter(({ first }) => first)
   const dots = stops.map(({ i }) => points[i])
-  for (const [cx, cy] of dots) addEl(svg, 'circle', { cx, cy, r: 4, class: 'yp-trace-stop' })
+  const markers = dots.map(([cx, cy]) => addEl(svg, 'circle', { cx, cy, r: 4, class: 'yp-trace-stop' }))
 
   const labels = stops.map(({ text, i }, k) => {
     const el = addEl(svg, 'text', { 'data-index': i }, text) as SVGTextElement
@@ -140,6 +140,22 @@ function labelPath(
       label.el.setAttribute('y', String(spot[1]))
     }
   }
+
+  // Repeated visits share a label. Keep it lit during a hold, then point
+  // ahead to the next named pose as soon as the figure starts moving.
+  let active = -1
+  return (index: number, moving: boolean) => {
+    const next = visits.findIndex(({ i }) => i >= index)
+    const visit = next < 0 ? visits.at(-1) : moving || visits[next].i === index ? visits[next] : visits[next - 1]
+    const target = stops.findIndex(({ text }) => text === visit?.text)
+    if (active === target) return
+    for (const k of [active, target]) {
+      if (k < 0) continue
+      labels[k].el.classList.toggle('is-target', k === target)
+      markers[k].classList.toggle('is-target', k === target)
+    }
+    active = target
+  }
 }
 
 /** Read a series at a fractional index. */
@@ -184,21 +200,9 @@ function drawPath(
   svg.replaceChildren()
   const d = 'M' + points.join('L')
   addEl(svg, 'path', { d, class: 'yp-trace-future' })
-  // The projected path may cross or retrace itself. Reveal each run in time
-  // order using its own screen length, independent of the angular readout.
-  const runs: { start: number; end: number; path: SVGElement }[] = []
-  for (let start = 0; start < points.length - 1;) {
-    const region = movement[start].dominant
-    let end = start + 1
-    while (end < points.length - 1 && movement[end].dominant === region) end++
-    if (region && cumLen[end] > cumLen[start]) {
-      const path = addEl(svg, 'path', { d: 'M' + points.slice(start, end + 1).join('L'), class: 'yp-trace-past' })
-      path.style.stroke = markerColor(region)
-      runs.push({ start, end, path })
-    }
-    start = end
-  }
-  labelPath(svg, points, frames, w, h)
+  // Reveal the same curve in time order, even where the projection doubles back.
+  const past = addEl(svg, 'path', { d, class: 'yp-trace-past' })
+  const highlight = labelPath(svg, points, frames, w, h)
   const cursor = addEl(svg, 'g', { class: 'yp-trace-cursor' })
   addEl(cursor, 'circle', { r: 13, opacity: 0.16 })
   addEl(cursor, 'circle', { r: 6.5, stroke: '#ffffff', 'stroke-width': 2.5 })
@@ -222,20 +226,8 @@ function drawPath(
       return best
     },
     update(i) {
-      for (const { start, end, path } of runs) {
-        const visible = i > start
-        const display = visible ? '' : 'none'
-        if (path.style.display !== display) path.style.display = display
-        if (!visible) continue
-        if (i >= end) {
-          if (path.hasAttribute('stroke-dasharray')) path.removeAttribute('stroke-dasharray')
-        } else
-          path.setAttribute(
-            'stroke-dasharray',
-            between(cumLen, i) - cumLen[start] + ' ' + (cumLen[end] - cumLen[start] + 1),
-          )
-      }
-      cursor.style.fill = markerColor(movement[Math.floor(i)].dominant)
+      highlight(i, !!movement[Math.floor(i)].dominant)
+      past.setAttribute('stroke-dasharray', between(cumLen, i) + ' ' + (cumLen.at(-1)! + 1))
       const at = axes.map((axis) => between(axis, i))
       cursor.setAttribute('transform', `translate(${at})`)
     },

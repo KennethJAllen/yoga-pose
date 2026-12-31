@@ -533,10 +533,9 @@
   flex: 1;
   cursor: pointer;
 }
-.yp-slider output {
+.yp-opening [data-angle],
+.yp-opening [data-gap] {
   font-variant-numeric: tabular-nums;
-  min-width: 2.6rem;
-  text-align: right;
   color: var(--yp-ink);
 }
 .yp-root details {
@@ -766,7 +765,16 @@
   fill: #344250;
 }
 .yp-root .yp-trace-path .yp-trace-past {
+  stroke: #445363;
   stroke-width: 3.6;
+}
+.yp-root [data-flow] .yp-trace-stop.is-target {
+  stroke: var(--yp-accent);
+  fill: var(--yp-accent);
+}
+.yp-root .yp-trace-path text.is-target {
+  fill: #b32055;
+  font-weight: 700;
 }
 @media (max-width: 780px) {
   .yp-root [data-flow] .yp-duet {

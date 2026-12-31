@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
-import { skeleton, type PoseRotations } from './rig'
+import { framedPose, type PoseRotations } from './rig'
 import type { AlignmentResult } from './geometry'
 import {
   TONES,
@@ -29,7 +29,7 @@ const MAT = { width: 0.72, length: 1.9, middle: -0.37 }
 export interface PoseViewer {
   /** Show one pose with its pelvis at `root`, on a mat that stays still. */
   position: (q: PoseRotations, root: Vector3, regional?: PaintOptions['regional']) => void
-  highlight: (joint: number | null) => void
+  highlight: (segmentTip: number | null) => void
   setComparison: (
     qA: PoseRotations,
     qB: PoseRotations,
@@ -239,8 +239,12 @@ export function createViewer(
         ctx.strokeStyle = color
         ctx.stroke()
       }
-      ring(skeleton(qA).p[highlight].add(posA), '#a62055')
-      ring(skeleton(qB).p[highlight].sub(centroidB).applyQuaternion(turnB).add(posB), '#156276')
+      const midpoint = (q: PoseRotations) => {
+        const { start, end } = framedPose(q).segments.find(({ edge }) => edge.to === highlight)!
+        return start.clone().lerp(end, 0.5)
+      }
+      ring(midpoint(qA).add(posA), '#a62055')
+      ring(midpoint(qB).sub(centroidB).applyQuaternion(turnB).add(posB), '#156276')
     }
     floorDisc(frame, figA, 1)
     floorDisc(frame, figB, 1 - t)

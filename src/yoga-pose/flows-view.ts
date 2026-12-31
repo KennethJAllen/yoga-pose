@@ -4,8 +4,7 @@ import { flows, type Flow } from './flows'
 import { regions } from './geometry'
 import { analyzeFlow, createNarrator, type FlowAnalysis } from './flow-analysis'
 import { movementTones, palette } from './flow-colors'
-import { degrees } from './distances'
-import { createTrace, between } from './trace'
+import { createTrace } from './trace'
 import { createViewer } from './viewer'
 
 const PLAY = 'M7 4L20 12L7 20Z'
@@ -49,10 +48,6 @@ const TEMPLATE = `
   </button>
   <div class="yp-timeline"></div>
   <span class="yp-quiet yp-clock"></span>
-</div>
-<div class="yp-readout">
-  <div class="yp-stat"><span>From Mountain</span><strong data-gap></strong></div>
-  <div class="yp-stat"><span>Traveled</span><strong data-travel></strong></div>
 </div>
 
 `
@@ -113,8 +108,6 @@ export function createFlowsView(root: HTMLElement): FlowsView {
     const colors = movementTones(move, analysis.movement[k + 1] ?? move, s)
     dancer.position(pose, a.root.clone().lerp(b.root, s), colors)
     trace.update(index)
-    q('[data-gap]').textContent = degrees(between(analysis.fromStart, index))
-    q('[data-travel]').textContent = degrees(between(analysis.traveled, index))
     const time = a.time + (b.time - a.time) * s
     const caption = explain(move, time, playing)
     if (message.textContent !== caption) message.textContent = caption

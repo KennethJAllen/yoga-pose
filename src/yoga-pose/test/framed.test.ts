@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
-import { palmPose } from '../body-view'
+import { warriorPose, warriorSegments } from '../body-view'
 import { bodyTree, framedPose } from '../rig'
-import { angle, comparePoses, defaults, distance2, segmentErrors, type ComparisonSettings } from '../geometry'
+import {
+  angle,
+  comparePoses,
+  orientationDistance2,
+  defaults,
+  distance2,
+  segmentErrors,
+  type ComparisonSettings,
+} from '../geometry'
 import { catalog, poseByName } from '../data'
 import { distanceTable, pathMeasurements } from '../distances'
 import { flows } from '../flows'
@@ -12,7 +20,6 @@ const salute = q('Upward Salute')
 const aligned = { ...defaults, alignment: 'shape' } as const
 const rotation = { ...defaults, measure: 'rotation' } as const
 const combined = { ...aligned, measure: 'combined' } as const
-const deg = 180 / Math.PI
 
 describe('the framed tree', () => {
   it('shares endpoints and preserves reference lengths and directions', () => {
@@ -27,11 +34,31 @@ describe('the framed tree', () => {
     }
   })
   it('allows jumps at joints and distinguishes an axial half turn from no turn', () => {
-    const r = comparePoses(palmPose(0), palmPose(Math.PI))
+    const start = q('Star')
+    const twist = start.map((r) => r.clone())
+    twist[20].multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI))
+    const r = comparePoses(start, twist)
     expect(r.position).toBeCloseTo(0, 12)
-    expect(r.articulation).toBeCloseTo(Math.PI / Math.sqrt(14), 10)
     expect(r.orientation).toBeCloseTo(Math.PI * Math.sqrt(0.155 / bodyTree.length), 10)
-    expect(r.joints.filter((j) => j.angle > 1e-6).map((j) => j.name)).toEqual(['Left hand'])
+    expect(r.edges.filter((e) => e.turn > 1e-6).map((e) => e.edge.from)).toEqual([20])
+    expect(orientationDistance2(start, twist)).toBeCloseTo(r.orientation ** 2, 12)
+  })
+  it('moves every selectable Warrior segment and preserves the stance', () => {
+    const start = warriorPose(0)
+    const end = warriorPose(1)
+    expect(comparePoses(start, q('Warrior II')).position).toBeCloseTo(0, 10)
+    expect(comparePoses(end, q('Reverse Warrior')).position).toBeCloseTo(0, 10)
+    for (const t of [0.5, 1]) {
+      const { edges } = comparePoses(start, warriorPose(t))
+      const find = (to: number) => edges.find((e) => e.edge.to === to)!
+      for (const [to] of warriorSegments) {
+        expect(find(to).turn).toBeGreaterThan(0.1)
+        expect(find(to).position2).toBeGreaterThan(0)
+      }
+      expect(find(4).position2).toBeCloseTo(0, 12)
+      expect(find(18).turn).toBeCloseTo(find(20).turn, 10)
+      expect(find(18).position2 / find(18).edge.length).toBeLessThan(find(20).position2 / find(20).edge.length)
+    }
   })
   it('is independent of rigid subdivision for both continuous integrals', () => {
     const a = new Vector3(3, 1, 0),
@@ -55,26 +82,24 @@ describe('the framed tree', () => {
 
 describe('measurements', () => {
   it('reproduces the change of neighbors', () => {
+    const warrior = q('Warrior I')
     const nearest = (settings: ComparisonSettings) =>
       catalog
-        .filter((p) => p.q !== salute)
-        .sort((a, b) => distance2(salute, a.q, settings) - distance2(salute, b.q, settings))[0].name
-    expect(nearest(aligned)).toBe('Handstand')
-    expect(nearest(rotation)).toBe('Warrior III')
-    expect(comparePoses(salute, q('Handstand')).articulation * deg).toBeCloseTo(47.1, 1)
-    expect(comparePoses(salute, q('Warrior III')).articulation * deg).toBeCloseTo(23.7, 1)
+        .filter((p) => p.q !== warrior)
+        .sort((a, b) => distance2(warrior, a.q, settings) - distance2(warrior, b.q, settings))[0].name
+    expect(nearest(aligned)).toBe('Chair')
+    expect(nearest(rotation)).toBe('Upward Salute')
   })
-  it('keeps joint changes and the aligned combined distance under global rotation', () => {
+  it('keeps the orientation field distance and the aligned combined distance under global rotation', () => {
     const pose = q('Locust'),
       turned = pose.map((r) => r.clone())
     turned[0].premultiply(new Quaternion().setFromAxisAngle(new Vector3(1, 2, 3).normalize(), 2))
     const r = comparePoses(salute, pose, combined),
       other = comparePoses(salute, turned, combined)
     expect(r.combined).toBeCloseTo(other.combined, 10)
-    expect(r.articulation).toBeCloseTo(other.articulation, 10)
     expect(r.orientation).toBeCloseTo(other.orientation, 10)
     expect(comparePoses(pose, turned, combined).orientation).toBeCloseTo(0, 10)
-    expect(comparePoses(pose, turned).orientation).toBeCloseTo(2, 10)
+    expect(comparePoses(pose, turned).orientation).toBeCloseTo(0, 10)
   })
   it('matches edge sums to the Gauss integral and preserves the optimal alignment at every scale', () => {
     for (const p of catalog) {
@@ -82,7 +107,8 @@ describe('measurements', () => {
         const settings = { ...combined, scale }
         const r = comparePoses(salute, p.q, settings)
         expect(r.edges.reduce((s, e) => s + e.position2, 0)).toBeCloseTo(r.position ** 2, 10)
-        expect(r.combined ** 2).toBeCloseTo(r.alignment.distance2 / scale ** 2 + r.articulation ** 2, 10)
+        expect(r.orientation ** 2).toBeCloseTo(orientationDistance2(salute, p.q), 12)
+        expect(r.combined ** 2).toBeCloseTo(r.alignment.distance2 / scale ** 2 + r.orientation ** 2, 10)
         expect(r.combined ** 2).toBeCloseTo(distance2(salute, p.q, settings), 9)
       }
     }
@@ -108,8 +134,6 @@ describe('measurements', () => {
       expect(fromStart.at(-1)).toBeCloseTo(0, 6)
       expect(traveled.at(-1)).toBeGreaterThan(0)
       expect(traveled.every((v, i) => !i || v >= traveled[i - 1])).toBe(true)
-      if (settings === rotation)
-        expect(traveled.at(-1)! * deg).toBeCloseTo(flow === flows[0] ? 1020.69 : 2084.88, 1)
     }
   })
 })

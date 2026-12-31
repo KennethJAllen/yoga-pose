@@ -21,10 +21,10 @@ it('pairs each demonstration with mathematics that can be read independently', (
   }
 })
 
-it('renders angular lengths and keeps the metric switch out of the flow', () => {
+it('uses the continuous field and keeps totals and metric controls out of the flow', () => {
   const html = renderMath(article)
-  expect(html).toContain('1,021°')
-  expect(html).toContain('2,085°')
+  expect(article).toContain('\\int_T\\theta')
+  expect(article).toContain('\\omega(s,t)')
   expect(html).not.toContain('data-length=')
   expect(html).not.toContain('data-flow-controls')
   expect(html).not.toContain('data-orient')

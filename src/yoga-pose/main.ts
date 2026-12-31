@@ -25,7 +25,7 @@ export function mount(root: HTMLElement) {
   }
   find('[data-example]').onclick = () => {
     alignment = 'shape'
-    choose([poseByName('Upward Salute'), poseByName('Handstand')])
+    choose([poseByName('Warrior I'), poseByName('Upward Salute')])
     atlas?.showRotation()
   }
   choose(pair)

@@ -7,21 +7,24 @@
       <div>
         <h2>What makes two poses similar?</h2>
         <p>
-          Stretch your arms out to the sides, palms down. Turn one palm up. Your arm still traces the same line,
-          yet something has changed.
+          In Warrior II, reach both arms wide. Keep the legs steady and sweep the front arm overhead into Reverse
+          Warrior. How far did the arm move? How far did it turn?
         </p>
         <p>
-          A pose tells us where each part of the body is and which way it faces. Slide to turn the figure’s left
-          palm. The teal dot shows which way it faces.
+          Slide between the poses. The dashed line marks where the teal segment started. Compare the left upper arm
+          and forearm. They turn together, but the forearm ends up farther from where it started.
         </p>
-        <label class="yp-slider"
-          >Palm turn <input aria-label="Palm turn in degrees" type="range" min="0" max="180" value="0" step="1" />
-          <output>0°</output></label
-        >
-        <p class="yp-quiet">Change in the body’s centerline &nbsp; <strong data-gap>0 cm</strong></p>
+        <label class="yp-slider">
+          Warrior II
+          <input aria-label="Warrior II to Reverse Warrior" type="range" min="0" max="100" value="75" step="1" />
+          Reverse Warrior
+        </label>
+        <p class="yp-quiet" aria-live="polite">
+          <span data-part></span> · <strong data-angle></strong> turn · <strong data-gap></strong> position gap
+        </p>
       </div>
       <div class="yp-model">
-        <canvas role="img" aria-label="Body with arms extended"></canvas>
+        <canvas role="img" aria-label="Warrior II to Reverse Warrior"></canvas>
         <div class="yp-segmented" role="group" aria-label="Body representation">
           <button type="button" data-mode="figure">Figure</button>
           <button type="button" data-mode="skeleton">Skeleton</button>
@@ -43,20 +46,34 @@
       </p>
       <div data-tex="T=\left(\bigsqcup_{e\in E}[0,\ell_e]\right)/{\sim},\qquad L=\sum_e\ell_e"></div>
       <p>
-        A pose is a framed tree. Position <span data-tex="x:T\to\mathbb R^3"></span> is continuous at the joints.
-        Each rigid segment has a frame <span data-tex="R_e\in SO(3)"></span>, a proper rotation in three
-        dimensions. Frames can jump at joints. For a segment with reference direction <span data-tex="u_e"></span>,
-      </p>
-      <div data-tex="x_e(s)=x_e(0)+sR_eu_e."></div>
-      <p>
-        Turning about the segment leaves <span data-tex="R_eu_e"></span> unchanged. This is exactly what the hand
-        demonstration isolates. The drawing gives the hand width so you can see that turn.
+        Imagine a tiny set of three axes at every point of the body. Their orientation is a field
+        <span data-tex="R:T\to SO(3)"></span> of rotations in three dimensions. It can vary continuously along each
+        branch. At a joint, the branches meet at one position but their axes may have different limits. A joint is
+        a point of zero length, so its value does not affect the integrals below.
       </p>
       <p>
-        Starting at the pelvis, multiply each parent frame by its child’s local rotation. With a free root and
-        <span data-tex="J"></span> relative frames the ambient configuration space is
-        <span data-tex="SE(3)\times SO(3)^J"></span>. Hinge joints, fixed frames and the way we distribute spinal
-        bends restrict the poses used here.
+        The field determines the centerline <span data-tex="x:T\to\mathbb R^3"></span> once we place the pelvis.
+        Follow the unique path from the pelvis to a point, integrating the rotated reference direction
+        <span data-tex="u"></span> along the way.
+      </p>
+      <div data-tex="x(s)=x(o)+\int_{[o,s]}R(r)\,u(r)\,dr"></div>
+      <p>
+        Twist about the reference direction and the axes turn while the centerline stays put. Conversely, an
+        upstream bend can move a hand even if the hand keeps the same orientation.
+      </p>
+      <p>
+        For the drawing we approximate the field by a constant rotation on each rigid segment. Starting at the
+        pelvis, multiply the parent frame by the local rotation to get each new frame.
+      </p>
+      <div data-tex="R_e=R_{\rm parent}Q_e,\qquad x_e(s)=x_e(0)+sR_eu_e"></div>
+      <p>
+        In the continuous model each edge carries a function. In the discretization each rigid piece carries one
+        rotation. If we use <span data-tex="N"></span> pieces, the two descriptions live in
+      </p>
+      <div data-tex="\prod_{e\in E} C([0,\ell_e],SO(3))\qquad\text{and}\qquad SO(3)^N."></div>
+      <p>
+        The example above compares one segment to its starting frame and reports the root mean square (RMS)
+        displacement along its length.
       </p>
     </details>
   </section>
@@ -70,30 +87,29 @@
     <details open>
       <summary>From a pose to a point</summary>
       <p>
-        Imagine turning the entire body upside down. Its orientation changes, yet the angle of each elbow stays the
-        same. To describe this internal configuration, compare each frame with its parent.
+        To study the pose independently of which way the whole body faces, express every frame in the axes of its
+        own pelvis. A common turn of all the frames in a pose cancels out.
       </p>
-      <div data-tex="Q_j=R_{\mathrm{parent}(j)}^\top R_j,\qquad \mathcal P\subseteq SO(3)^J"></div>
+      <div data-tex="F_P(s)=R_{P,\rm pelvis}^{\top}R_P(s)"></div>
       <p>
-        After removing whole-body motion, the local rotations give a point in a product of rotation groups. For
-        this comparison, we reduce the full rig to 14 relationships. We measure the chest relative to the pelvis,
-        the head relative to the chest, and each hip, knee, ankle, shoulder, elbow and hand relative to the
-        preceding major segment.
+        A pose is now one point in a space of orientation fields. At each location, measure the shortest turn
+        between the two frames. Its angle runs from zero to half a turn. The symbol
+        <span data-tex="\vee"></span> converts a skew-symmetric matrix into its rotation vector.
       </p>
+      <div data-tex="\theta(A,B)=\|\operatorname{Log}(A^\top B)^\vee\|"></div>
       <p>
-        The shortest turn between two frames is the length of their relative rotation vector. It ranges from zero
-        to half a turn. Take the root mean square (RMS) of these turns to get the joint distance.
+        Take the RMS over the entire tree to get the orientation gap. Each centimeter counts equally. A turn at the
+        shoulder can reorient the whole arm, so its effect extends all the way to the fingers.
       </p>
-      <div data-tex="\theta(A,B)=\|\operatorname{Log}(A^\top B)\|"></div>
-      <div data-tex="d_J(P,Q)=\sqrt{\frac1{14}\sum_{j=1}^{14}\theta(Q_{P,j},Q_{Q,j})^2}"></div>
+      <div data-tex="d_R(P,Q)^2=\frac1L\int_T\theta(F_P(s),F_Q(s))^2\,ds"></div>
       <p>
-        A shoulder turn can change the orientation of the whole arm. If the elbow and hand stay fixed relative to
-        their parents, only the shoulder contributes to joint distance. Each relationship has equal weight. The
-        model includes forearm twist in the hand angle.
+        Length is a modeling choice. It lets us refine the skeleton without giving a body part more influence just
+        because we drew more joints there. For piecewise constant fields the integral is exact.
       </p>
+      <div data-tex="d_R^2=\sum_e\frac{\ell_e}{L}\,\theta(F_{P,e},F_{Q,e})^2"></div>
       <p>
-        For comparison, the position gap measures corresponding points along the centerline. Every centimeter of
-        the tree carries equal weight.
+        The position gap uses the same length average, this time comparing the locations of corresponding points on
+        the two centerlines.
       </p>
       <div data-tex="d_X^2=\frac1L\int_T\|x_P(s)-g x_Q(s)-c\|^2\,ds"></div>
       <p>
@@ -108,9 +124,9 @@
   <section>
     <h2>Which pose is closest?</h2>
     <p>
-      <button type="button" class="yp-link-btn" data-example>Try Upward Salute and Handstand</button>. By joint
-      rotation, Upward Salute’s closest neighbor is Warrior III. One hip bends while the other leg stays in line
-      with the torso. Switch to <strong>Body shape</strong> and Handstand takes its place.
+      <button type="button" class="yp-link-btn" data-example>Try Warrior I and Upward Salute</button>. Both reach
+      overhead, and Upward Salute is the closest match to Warrior I by orientation. Switch to
+      <strong>Body shape</strong>. Now Chair is closest. Look at the bend in the knees.
     </p>
     <div data-map></div>
     <p class="yp-quiet">
@@ -120,10 +136,9 @@
     <details open>
       <summary>From points to a map</summary>
       <p>
-        The joint map uses <span data-tex="d_J"></span> for every pair of poses. The shape map uses
-        <span data-tex="d_X"></span> minimized over rigid motions. Each map forgets something. Turning a palm can
-        leave a centerline unchanged. Redistributing a bend along the spine can leave the net chest angle
-        unchanged.
+        The orientation map uses <span data-tex="d_R"></span> for every pair of fields. The shape map uses
+        <span data-tex="d_X"></span> minimized over rigid motions. These capture different features. A small turn
+        near the hips can shift the feet a long way. An axial twist can leave the centerline unchanged.
       </p>
       <p>
         Classical multidimensional scaling begins with the matrix of squared distances. Subtract its row and column
@@ -137,39 +152,39 @@
   <section>
     <h2>A Sun Salutation is a loop</h2>
     <p>
-      Start in Mountain and follow the dot. As the joints turn, the dot traces a path through a map of the flow.
-      The strongest color on the figure shows which region contributes most to the turn. Look for that color on the
-      trail behind the dot.
+      Follow the dot from Mountain and back. Each point on the curve represents the whole pose. Nearby points
+      suggest similar orientations across the body. The dark trail shows where you’ve been. The pink label marks
+      the pose you’re approaching or holding.
     </p>
     <div data-flow></div>
     <p class="yp-quiet">
-      Both readings track joint rotation, in degrees. From Mountain measures the difference from the starting pose.
-      Traveled adds up the turns along the way. Color describes movement. The model cannot measure effort or load.
+      On the figure, stronger color means a larger share of the current turn relative to the pelvis. The figure
+      turns gray during a hold. The colors describe motion. They cannot tell us how much effort a pose takes.
     </p>
     <details open>
       <summary>From a map to a curve</summary>
       <p>
-        A flow is a curve <span data-tex="\gamma:[0,\tau]\to\mathcal P"></span>. Each joint has an angular
-        velocity. Taking their RMS gives the speed through pose space.
+        A flow is a curve of orientation fields. At each time <span data-tex="t"></span> and location
+        <span data-tex="s"></span>, the moving axes have an angular velocity. The RMS of these velocities along the
+        tree gives the speed through pose space.
       </p>
-      <div data-tex="\omega_j=(Q_j^\top\dot Q_j)^\vee,\qquad v_J=\sqrt{\frac1{14}\sum_j\|\omega_j\|^2}"></div>
+      <div data-tex="\omega(s,t)=\big(F(s,t)^\top\partial_t F(s,t)\big)^\vee"></div>
+      <div data-tex="v(t)^2=\frac1L\int_T\|\omega(s,t)\|^2\,ds"></div>
+      <p>During motion, the share of squared speed from a region <span data-tex="B\subset T"></span> is</p>
+      <div data-tex="c_B(t)=\frac{\int_B\|\omega(s,t)\|^2\,ds}{\int_T\|\omega(s,t)\|^2\,ds}"></div>
       <p>
-        Each color represents a set of joints <span data-tex="B"></span>. During motion its share of squared speed
-        is
+        The figure estimates these shares from length-weighted squared turns over nine consecutive time steps. The
+        map uses the original field distances. Its two-dimensional projection can bring distinct poses close
+        together or make the path cross itself.
       </p>
-      <div data-tex="c_B=\frac{\sum_{j\in B}\|\omega_j\|^2}{\sum_j\|\omega_j\|^2}."></div>
       <p>
-        We estimate these shares from squared turns over nine consecutive steps to keep the colors steady. The
-        figure turns gray during a hold. The trail records the leading region at each step. In these two sequences
-        the arms or legs usually lead, even when the head and torso also turn.
+        A smooth change of pace preserves the length of the flow. We can approximate it by adding successive
+        orientation gaps before projection.
       </p>
-      <p>Length adds up all the small turns. A smooth change of pace leaves the length of the curve unchanged.</p>
-      <div data-tex="\mathcal L=\int_0^\tau v_J(t)\,dt\approx\sum_i d_J(\gamma(t_i),\gamma(t_{i+1}))"></div>
+      <div data-tex="\mathcal L=\int_0^\tau v(t)\,dt\approx\sum_i d_R(F_{t_i},F_{t_{i+1}})"></div>
       <p>
-        Summing the original steps at 30 samples per second gives <span data-length="A"></span> for Sun Salutation
-        A and <span data-length="B"></span> for B. These totals combine changes across many joints and directions.
-        The flat drawing can shorten or overlap parts of the path, so we measure before projection. Both sequences
-        return to Mountain. The final gap is zero even though the loop has positive length.
+        Both sequences return to Mountain. The final orientation gap is zero even though the loop has positive
+        length.
       </p>
       <p>
         What if the palms must stay planted? The animation uses two-link inverse kinematics. More generally, the

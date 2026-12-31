@@ -1,6 +1,6 @@
 import {
   distance2,
-  articulation2,
+  orientationDistance2,
   metric2,
   positionDistance2,
   quotientDistance2,
@@ -15,16 +15,16 @@ type Sample = { q: PoseRotations }
 export function distanceTable(rows: readonly Sample[], columns: readonly Sample[]) {
   const tabulate = (fn: (a: PoseRotations, b: PoseRotations) => number) =>
     rows.map((a) => columns.map((b) => (a.q === b.q ? 0 : fn(a.q, b.q))))
-  let mat: number[][], shape: number[][], joint: number[][]
+  let mat: number[][], shape: number[][], orientation: number[][]
   return (settings: ComparisonSettings) => {
-    if (settings.measure !== 'position') joint ??= tabulate(articulation2)
-    if (settings.measure === 'rotation') return joint
+    if (settings.measure !== 'position') orientation ??= tabulate(orientationDistance2)
+    if (settings.measure === 'rotation') return orientation
     const x =
       settings.alignment === 'shape'
         ? (shape ??= tabulate(quotientDistance2))
         : (mat ??= tabulate(positionDistance2))
     if (settings.measure === 'position') return x
-    return x.map((r, i) => r.map((v, j) => metric2(v, joint[i][j], settings)))
+    return x.map((r, i) => r.map((v, j) => metric2(v, orientation[i][j], settings)))
   }
 }
 

@@ -1,27 +1,27 @@
-import { Quaternion, Vector3 } from 'three'
+import { Vector3 } from 'three'
 import { buildFigure, makeCamera, paintFigure, TONES } from './figure'
-import { bodyTree, buildPose, framedPose } from './rig'
-import { angle, positionDistance2 } from './geometry'
+import { poseByName } from './data'
+import { framedPose } from './rig'
+import { angle, segmentErrors } from './geometry'
 import { degrees } from './distances'
 
-// With arms along X, a local turn about X keeps the whole centerline fixed.
-const start = buildPose({
-  arms: [[[1, 0, 0]], [[-1, 0, 0]]],
-  legs: [[[0.58, -0.82, 0]], [[-0.58, -0.82, 0]]],
-  hands: [{ palm: [0, -1, 0] }, { palm: [0, -1, 0] }],
-  elbows: [
-    [0, 0, 1],
-    [0, 0, 1],
-  ],
-  feet: [
-    [0, 28],
-    [0, -28],
-  ],
-})
-export function palmPose(turn: number) {
-  const q = start.map((r) => r.clone())
-  q[20].multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -turn))
-  return q
+const start = poseByName('Warrior II').q
+const end = poseByName('Reverse Warrior').q
+const reference = framedPose(start)
+
+export const warriorSegments = [
+  [18, 'Left upper arm'],
+  [20, 'Left forearm'],
+  [25, 'Left hand'],
+  [19, 'Right upper arm'],
+  [21, 'Right forearm'],
+  [26, 'Right hand'],
+  [12, 'Upper spine'],
+  [24, 'Head'],
+] as const
+
+export function warriorPose(t: number) {
+  return start.map((r, i) => r.clone().slerp(end[i], t))
 }
 
 export function createBodyView(el: HTMLElement) {
@@ -32,11 +32,8 @@ export function createBodyView(el: HTMLElement) {
   const modes = el.querySelectorAll<HTMLButtonElement>('[data-mode]')
   const camera = makeCamera(0.32, 0.15)
   let mode = 'figure'
-  for (const { from, to } of bodyTree.edges) {
-    select.add(new Option(bodyTree.vertices[from] + ' → ' + bodyTree.vertices[to], String(to)))
-  }
-  const hand = bodyTree.edges.find((e) => e.from === 20)!
-  select.value = String(hand.to)
+  for (const [to, name] of warriorSegments) select.add(new Option(name, String(to)))
+  select.value = '20'
   function draw() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
@@ -45,26 +42,32 @@ export function createBodyView(el: HTMLElement) {
     canvas.width = w * dpr
     canvas.height = h * dpr
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const scale = Math.min(w / 2.15, h / 1.94)
+    const scale = Math.min(w / 2.15, h / 2.14)
     const x = w / 2,
-      y = h / 2 + scale * 0.025
-    const q = palmPose((slider.valueAsNumber * Math.PI) / 180)
+      y = h / 2 + scale * 0.34
+    const q = warriorPose(slider.valueAsNumber / 100)
     const pose = framedPose(q)
-    const selected = pose.segments[select.selectedIndex]
-    const turn = degrees(angle(start[20], q[20]))
-    const gap = Math.round(Math.sqrt(positionDistance2(start, q)) * 100)
-    el.querySelector('output')!.textContent = turn
-    el.querySelector('[data-gap]')!.textContent = gap + ' cm'
+    const i = pose.segments.findIndex(({ edge }) => edge.to === Number(select.value))
+    const selected = pose.segments[i]
+    const initial = reference.segments[i]
+    // Both Warriors share a fixed pelvis, so these angles are also pelvis-relative.
+    const turn = angle(initial.frame, selected.frame)
+    const { position2 } = segmentErrors(
+      selected.edge.length,
+      selected.start.clone().sub(initial.start),
+      selected.end.clone().sub(initial.end),
+      turn,
+    )
+    const gap = Math.round(100 * Math.sqrt(position2 / selected.edge.length)) + ' cm'
+    const name = select.selectedOptions[0].text
+    el.querySelector('[data-gap]')!.textContent = gap
+    el.querySelector('[data-angle]')!.textContent = degrees(turn)
+    el.querySelector('[data-part]')!.textContent = name
+    const progress = slider.value + '% from Warrior II to Reverse Warrior'
+    slider.setAttribute('aria-valuetext', progress)
     canvas.setAttribute(
       'aria-label',
-      'Arms wide, left palm turned ' +
-        turn +
-        '. Centerline displacement ' +
-        gap +
-        ' cm. ' +
-        mode +
-        ' view. Selected segment from ' +
-        select.selectedOptions[0].text,
+      progress + '. ' + name + ' turns ' + degrees(turn) + ', position gap ' + gap + '. ' + mode + ' view.',
     )
     const project = (p: Vector3) => [x + p.dot(camera.right) * scale, y - p.dot(camera.up) * scale] as const
     function dot(p: Vector3, color: string, r: number) {
@@ -90,6 +93,9 @@ export function createBodyView(el: HTMLElement) {
       for (const v of pose.p) dot(v, '#923454', 3)
     }
     const teal = TONES.teal.near
+    ctx.setLineDash([4, 5])
+    line(initial.start, initial.end, '#596573', 2.5)
+    ctx.setLineDash([])
     line(selected.start, selected.end, teal, 4)
     dot(selected.start, teal, 5)
     if (mode === 'frames') {
@@ -106,18 +112,6 @@ export function createBodyView(el: HTMLElement) {
         ctx.fillText('xyz'[i], Math.max(3, Math.min(w - 12, a + 4)), Math.max(14, Math.min(h - 3, b - 4)))
       })
     }
-    // A ring in the plane normal to the fingers traces the palm normal.
-    const center = pose.p[20].clone().lerp(pose.p[hand.to], 0.48)
-    const point = (t: number) =>
-      new Vector3(0, -Math.cos(t), Math.sin(t)).applyQuaternion(start[20]).multiplyScalar(0.165).add(center)
-    ctx.beginPath()
-    for (let i = 0; i <= 64; i++) ctx.lineTo(...project(point((Math.PI * i) / 32)))
-    ctx.strokeStyle = '#1f7a8c80'
-    ctx.lineWidth = 1.25
-    ctx.stroke()
-    const tip = point((slider.valueAsNumber * Math.PI) / 180)
-    line(center, tip, teal, 2.5)
-    dot(tip, teal, 4)
     el.querySelector<HTMLElement>('[data-axes]')!.hidden = mode !== 'frames'
     for (const b of modes) b.setAttribute('aria-pressed', String(mode === b.dataset.mode))
   }
@@ -127,10 +121,7 @@ export function createBodyView(el: HTMLElement) {
       draw()
     }
   slider.oninput = draw
-  select.onchange = () => {
-    mode = 'frames'
-    draw()
-  }
+  select.onchange = draw
   const ro = new ResizeObserver(draw)
   ro.observe(canvas)
   return () => ro.disconnect()

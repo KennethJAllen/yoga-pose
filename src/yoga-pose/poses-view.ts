@@ -2,7 +2,7 @@ import { CLUSTER_COUNT, createAtlas } from './atlas'
 import { clusterDistances } from './cluster'
 import { catalog, poseByName, sanskrit, type NamedPose } from './data'
 import { TONES, thumbnail } from './figure'
-import { comparePoses, defaults, type Alignment, type ComparisonSettings } from './geometry'
+import { comparePoses, segmentName, defaults, type Alignment, type ComparisonSettings } from './geometry'
 import { distanceTable, degrees, formatDistance } from './distances'
 import { embedDistances, type Point2D } from './mds'
 import { createViewer } from './viewer'
@@ -18,11 +18,7 @@ const examples = [
     'Handstand',
     'Turn the figures until they overlap. Notice how the hands change from reaching overhead to pressing against the floor.',
   ],
-  [
-    'Upward Salute',
-    'Warrior III',
-    'One hip bends while the other leg stays in line with the torso. A single joint change can move an entire leg across the map.',
-  ],
+  ['Warrior I', 'Upward Salute', 'Both poses reach overhead. Look at how far the back leg extends in Warrior I.'],
   [
     'Star',
     'Warrior II',
@@ -72,11 +68,11 @@ export function createPosesView(
     </div><span class="yp-quiet" data-turn></span></div>
     <div class="yp-readout" aria-live="polite">
       <div class="yp-stat"><span>Position gap</span><strong data-pos></strong></div>
-      <div class="yp-stat"><span>Joint rotation</span><strong data-joint></strong></div>
+      <div class="yp-stat"><span>Orientation gap</span><strong data-orientation></strong></div>
     </div>
-    <p class="yp-quiet">Align the figures and watch the gap shrink. The joint angles stay the same because the bends and twists within each body haven’t changed.</p>
+    <p class="yp-quiet">Align the figures and watch the gap shrink. The orientation gap stays the same. Each body part’s turn is measured relative to its own pelvis.</p>
     <p class="yp-note"></p>
-    <label class="yp-quiet">Highlight a joint <select data-highlight></select></label>
+    <label class="yp-quiet">Highlight a segment <select data-highlight></select></label>
     <div class="yp-tiles" role="group" aria-label="Example pairs"></div>`
   const setPickers = pickers(el, choose)
   const viewer = createViewer(el.querySelector('.yp-viewer')!, el.querySelector('.yp-link-btn')!, {
@@ -110,17 +106,13 @@ export function createPosesView(
       const aligned = alignment === 'shape'
       for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.align === alignment))
       el.querySelector('[data-pos]')!.textContent = (100 * r.position).toFixed(1) + ' cm'
-      el.querySelector('[data-joint]')!.textContent = degrees(r.articulation)
+      el.querySelector('[data-orientation]')!.textContent = degrees(r.orientation)
       el.querySelector('[data-turn]')!.textContent = 'Whole-body turn to align · ' + degrees(r.alignment.angle)
-      const joints = r.joints.sort((a, b) => b.angle - a.angle)
+      const segments = r.edges.sort((a, b) => b.turn - a.turn)
       let note =
         a === b
           ? 'Both figures show the same pose.'
-          : 'The largest joint difference is at the ' +
-            joints[0].name.toLowerCase() +
-            ' (' +
-            degrees(joints[0].angle) +
-            ').'
+          : 'Largest turn · ' + segmentName(segments[0].edge) + ' (' + degrees(segments[0].turn) + ').'
       for (const tile of tiles) {
         const active = (a === tile.first && b === tile.second) || (a === tile.second && b === tile.first)
         tile.button.setAttribute('aria-pressed', String(active))
@@ -138,7 +130,9 @@ export function createPosesView(
       if (previous !== pair) {
         highlight.replaceChildren(
           new Option('None', ''),
-          ...joints.map((j) => new Option(j.name + ' · ' + degrees(j.angle), String(j.index))),
+          ...segments.map(
+            ({ edge, turn }) => new Option(segmentName(edge) + ' · ' + degrees(turn), String(edge.to)),
+          ),
         )
         viewer.highlight(null)
       }
@@ -154,7 +148,7 @@ export function createMapView(el: HTMLElement, choose: (pair: Pair) => void) {
   el.innerHTML = `
     <div class="yp-controls" data-map-controls>
       <div class="yp-segmented" role="group" aria-label="Map distance">
-        <button type="button" data-measure="rotation">Joint rotation</button>
+        <button type="button" data-measure="rotation">Orientation</button>
         <button type="button" data-measure="position">Body shape</button>
       </div>
       <span class="yp-quiet" data-method></span>
@@ -183,7 +177,9 @@ export function createMapView(el: HTMLElement, choose: (pair: Pair) => void) {
     if (settings !== previous) {
       for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.measure === settings.measure))
       el.querySelector('[data-method]')!.textContent =
-        settings === rotation ? 'Turns at the joints, in degrees' : 'Gap after aligning the bodies, in centimeters'
+        settings === rotation
+          ? 'Turns relative to the pelvis, in degrees'
+          : 'Gap after aligning the bodies, in centimeters'
       squared = table(settings)
       coords = embedDistances(squared, coords).points
       map.setState(

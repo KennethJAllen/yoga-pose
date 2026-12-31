@@ -1,10 +1,10 @@
 import { expect, it, describe } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
 import { analyzeFlow, createNarrator } from '../flow-analysis'
-import { markerColor, movementTones, palette } from '../flow-colors'
+import { movementTones, palette } from '../flow-colors'
 import { flows, type FlowFrame } from '../flows'
-import { articulation2, regions, relationships } from '../geometry'
-import { names } from '../rig'
+import { orientationDistance2, regions, regionOf, lengths, bodyLength } from '../geometry'
+import { bodyTree, names } from '../rig'
 import { buildFigure } from '../figure'
 
 function frame(joint: number, radians: number, i = 0): FlowFrame {
@@ -19,17 +19,24 @@ function isolated(index: number) {
 }
 
 it.each([
-  [16, 'Arms', 'shoulders'],
-  [1, 'Legs', 'hips'],
-  [3, 'Torso', 'torso'],
-  [15, 'Head', 'head'],
-] as const)('isolates a turn at joint %i', (index, region, group) => {
+  [16, 'Arms'],
+  [1, 'Legs'],
+  [15, 'Head'],
+] as const)('isolates a turn at joint %i', (index, region) => {
   const step = isolated(index)
   expect(step.dominant).toBe(region)
   expect(step.shares[region]).toBeCloseTo(1, 12)
-  expect(step.explanation).toContain(group)
+  expect(step.explanation).toContain(region.toLowerCase())
   expect(movementTones(step, step, 0)[region].near.toLowerCase()).toBe(palette[region].toLowerCase())
-  expect(markerColor(step.dominant)).toBe(palette[region])
+})
+
+it('propagates a spine turn along every affected branch', () => {
+  const step = isolated(3)
+  const total = lengths[3] + lengths[6] + lengths[9] + lengths.slice(12).reduce((a, b) => a + b, 0)
+  expect(step.shares.Legs).toBe(0)
+  expect(step.shares.Torso).toBeCloseTo((lengths[3] + lengths[6] + lengths[9]) / total, 12)
+  expect(step.shares.Head).toBeCloseTo((lengths[12] + lengths[15]) / total, 12)
+  expect(step.shares.Arms).toBeGreaterThan(0)
 })
 
 it('gives every visible body part a region and interpolates its color', () => {
@@ -44,10 +51,8 @@ it('gives every visible body part a region and interpolates its color', () => {
 })
 
 it('keeps rigid turns neutral even adjacent to internal motion', () => {
-  const { movement, fromStart, traveled } = analyzeFlow([base, frame(0, 1, 1), frame(1, 1, 2)])
+  const { movement } = analyzeFlow([base, frame(0, 1, 1), frame(1, 1, 2)])
   expect(movement[0].dominant).toBeNull()
-  expect(fromStart[1]).toBeCloseTo(0, 12)
-  expect(traveled[1]).toBeCloseTo(0, 12)
   expect(movement[1].dominant).toBe('Legs')
   const colors = movementTones(movement[0], movement[1], 0.8)
   expect(colors.Arms.near).toBe(colors.Legs.near)
@@ -61,9 +66,11 @@ it('uses the four samples on each side and weights squared steps before normaliz
   })
   const step = analyzeFlow(frames).movement[5]
   // Ignore the large turns at steps 0 and 10. Steps 1 and 6 turn the shoulder and step 5 turns the hip.
-  expect(step.shares.Arms).toBeCloseTo(5 / 6, 10)
-  expect(step.shares.Legs).toBeCloseTo(1 / 6, 10)
-  expect(step.jointSquares.reduce((a, b) => a + b, 0)).toBeCloseTo(0.1 ** 2 / 14, 10)
+  const arm = lengths[16] + lengths[18] + lengths[20]
+  const leg = lengths[1] + lengths[4] + lengths[7] + lengths[10]
+  expect(step.shares.Arms).toBeCloseTo((5 * arm) / (5 * arm + leg), 10)
+  expect(step.shares.Legs).toBeCloseTo(leg / (5 * arm + leg), 10)
+  expect(step.edgeSquares.reduce((a, b) => a + b, 0)).toBeCloseTo((0.1 ** 2 * leg) / bodyLength, 10)
 })
 
 it('filters brief ranking changes during playback and responds immediately to scrubbing and holds', () => {
@@ -71,16 +78,16 @@ it('filters brief ranking changes during playback and responds immediately to sc
   const arm = isolated(16),
     hip = isolated(1),
     still = isolated(0)
-  expect(say(arm, 0, true)).toContain('shoulders')
-  expect(say(hip, 0.1, true)).toContain('shoulders')
-  expect(say(hip, 0.36, true)).toContain('hips')
-  expect(say(arm, 0.4, false)).toContain('shoulders')
+  expect(say(arm, 0, true)).toContain('arms')
+  expect(say(hip, 0.1, true)).toContain('arms')
+  expect(say(hip, 0.36, true)).toContain('legs')
+  expect(say(arm, 0.4, false)).toContain('arms')
   expect(say(still, 0.45, true)).toContain('Holding')
-  expect(say(hip, 0.46, true)).toContain('hips')
+  expect(say(hip, 0.46, true)).toContain('legs')
 })
 
 describe.each(flows)('$name angular playback', (flow) => {
-  it('partitions angular steps and closes at the correct traveled distance', () => {
+  it('partitions the orientation integral over the four regions', () => {
     const { frames } = flow
     const result = analyzeFlow(frames)
     expect(analyzeFlow(frames)).toBe(result)
@@ -88,27 +95,24 @@ describe.each(flows)('$name angular playback', (flow) => {
     let maxError = 0
     for (const [i, m] of result.movement.entries()) {
       const next = frames[i + 1] ?? frames[i]
-      const expected = articulation2(frames[i].q, next.q)
+      const expected = orientationDistance2(frames[i].q, next.q)
       const raw = { Arms: 0, Legs: 0, Torso: 0, Head: 0 }
-      relationships.forEach(({ region }, j) => (raw[region] += m.jointSquares[j]))
+      bodyTree.edges.forEach((edge, j) => (raw[regionOf(edge)] += m.edgeSquares[j]))
       const sum = (values: typeof raw) => Object.values(values).reduce((a, b) => a + b, 0)
       maxError = Math.max(maxError, Math.abs(sum(raw) - expected), Math.abs(sum(m.shares) - (m.dominant ? 1 : 0)))
       if (m.dominant) expect(m.shares[m.dominant]).toEqual(Math.max(...Object.values(m.shares)))
       else expect(expected).toBeLessThan(1e-16)
     }
     expect(maxError).toBeLessThan(1e-12)
-    expect(result.fromStart.at(-1)).toBeCloseTo(0, 10)
-    expect((result.traveled.at(-1)! * 180) / Math.PI).toBeCloseTo(flow === flows[0] ? 1020.69 : 2084.88, 1)
   })
   it('keeps the final Downward Dog hold still, including its boundaries', () => {
     const start = flow.frames.map((f) => f.landmark).lastIndexOf('Downward Dog')
-    const { movement, traveled } = analyzeFlow(flow.frames)
+    const { movement } = analyzeFlow(flow.frames)
     expect(
       movement
         .slice(start, start + 90)
         .every((m) => m.explanation === 'Holding Downward Dog.' && m.dominant === null),
     ).toBe(true)
-    expect(traveled[start + 90]).toBeCloseTo(traveled[start], 8)
     expect(movement[start + 90].dominant).not.toBeNull()
   })
 })
